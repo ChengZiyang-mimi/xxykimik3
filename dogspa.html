@@ -1,0 +1,4250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>线条小狗：动物温泉</title>
+<style>
+/* inlined from 文件/css/style.css */
+/* style.css — Line Puppy Animal Hot Spring */
+:root {
+  --ink: #241f1d;
+  --panel: #fff7e9;
+  --panel-dk: #e7d3ac;
+  --brown: #7a5a36;
+  --coin: #ffd25a;
+  --star: #ffe06b;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%; overflow: hidden;
+  color: var(--ink);
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+/* 主题边框（letterbox）：房间等比铺满窗口后，四周留一圈温泉夜色 */
+body {
+  display: flex; align-items: center; justify-content: center;
+  background:
+    radial-gradient(120% 90% at 50% -10%, #2a3a55 0%, #161d2b 55%, #0e121c 100%);
+}
+/* 房间舞台：JS 设定其像素尺寸（= 房间×整数缩放），居中 */
+#stage {
+  position: relative; flex: 0 0 auto;
+  border: 4px solid #0c0f17; border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0,0,0,.55), 0 0 0 3px rgba(255,255,255,.04) inset;
+  overflow: hidden; background: #0e1014;
+}
+#game {
+  display: block;
+  image-rendering: pixelated; image-rendering: crisp-edges;
+  touch-action: none; cursor: default; background: #0e1014;
+}
+/* HTML overlay 与房间等尺寸，覆盖在画布之上（文字清晰、非像素缩放） */
+#ui { position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; }
+#ui > * { pointer-events: auto; }
+
+/* 顶部房间切换标签 */
+#roombar {
+  position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+  display: flex; gap: 5px; padding: 5px 7px; max-width: calc(100% - 16px);
+  background: rgba(255,247,233,.92); border: 3px solid var(--ink); border-radius: 12px;
+  box-shadow: 0 3px 0 var(--panel-dk), 0 6px 14px rgba(0,0,0,.3);
+  flex-wrap: wrap; justify-content: center;
+}
+#roombar button {
+  font-family: inherit; font-weight: 700; font-size: 12px; color: var(--ink);
+  background: #ffe9b8; border: 2px solid var(--ink); border-radius: 8px;
+  padding: 4px 9px; cursor: pointer; box-shadow: 0 2px 0 var(--panel-dk); white-space: nowrap;
+}
+#roombar button:hover { background: #ffd874; }
+#roombar button:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--panel-dk); }
+#roombar button.active { background: var(--coin); }
+#roombar button.locked { opacity: .55; filter: grayscale(.4); }
+
+/* bottom desktop-dock bar */
+#dock {
+  position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: var(--panel); border: 3px solid var(--ink); border-radius: 12px;
+  box-shadow: 0 4px 0 var(--panel-dk), 0 8px 18px rgba(0,0,0,.35);
+  font-weight: 700; font-size: 13px;
+}
+#dock .stat { display: flex; align-items: center; gap: 4px; padding: 2px 6px; }
+#dock .sep { width: 2px; height: 18px; background: var(--panel-dk); border-radius: 2px; }
+#dock button {
+  font-family: inherit; font-weight: 700; font-size: 12px; color: var(--ink);
+  background: #ffe9b8; border: 2px solid var(--ink); border-radius: 8px;
+  padding: 5px 10px; cursor: pointer; box-shadow: 0 2px 0 var(--panel-dk);
+  transition: transform .05s;
+}
+#dock button:hover { background: #ffd874; }
+#dock button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--panel-dk); }
+#dock button.active { background: var(--coin); }
+.icoin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--coin); border: 2px solid var(--ink); box-shadow: inset -2px -2px 0 #e0a52e; }
+.icoin.mini { width: 11px; height: 11px; border-width: 1.5px; box-shadow: inset -1px -1px 0 #e0a52e; vertical-align: -1px; }
+.istar { color: #e0a52e; font-size: 17px; line-height: 1; }
+
+/* top-left zone / day / satisfaction */
+#topleft {
+  position: absolute; left: 12px; top: 10px; padding: 7px 12px;
+  background: var(--panel); border: 3px solid var(--ink); border-radius: 12px;
+  box-shadow: 0 3px 0 var(--panel-dk); font-weight: 700; font-size: 14px; line-height: 1.35;
+}
+#topleft .zone { font-size: 16px; }
+#topleft .sub { font-size: 12px; color: #6b5a44; font-weight: 600; }
+
+/* generic pixel panel */
+.panel {
+  position: absolute; background: var(--panel); border: 3px solid var(--ink);
+  border-radius: 14px; box-shadow: 0 5px 0 var(--panel-dk), 0 10px 24px rgba(0,0,0,.35);
+  padding: 12px; font-size: 14px;
+}
+.panel h3 { margin: 0 0 8px; font-size: 16px; }
+.hidden { display: none !important; }
+
+/* toast */
+#toast {
+  position: absolute; left: 50%; top: 18%; transform: translateX(-50%);
+  background: var(--panel); border: 3px solid var(--ink); border-radius: 12px;
+  padding: 10px 18px; font-weight: 800; font-size: 17px;
+  box-shadow: 0 4px 0 var(--panel-dk); opacity: 0; transition: opacity .25s; text-align: center;
+}
+#toast.show { opacity: 1; }
+
+/* title / help overlay */
+#overlay {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(120% 120% at 50% 0%, rgba(189,231,243,.92), rgba(234,247,251,.96));
+  z-index: 20;
+}
+#overlay .card {
+  background: var(--panel); border: 4px solid var(--ink); border-radius: 20px;
+  box-shadow: 0 8px 0 var(--panel-dk), 0 16px 40px rgba(0,0,0,.35);
+  padding: 22px 26px; max-width: min(540px, 92%); text-align: center;
+}
+#overlay h1 { margin: 0 0 6px; font-size: 26px; }
+#overlay .en { color: #b08a4e; font-weight: 800; letter-spacing: 1px; font-size: 13px; }
+#overlay p { font-size: 14px; line-height: 1.7; color: #5a4a36; margin: 12px 0; }
+#overlay .keys { font-size: 13px; color: #6b5a44; text-align: left; display: inline-block; }
+#overlay .start {
+  margin-top: 14px; font-size: 18px; font-weight: 800; color: #fff;
+  background: #f17667; border: 3px solid var(--ink); border-radius: 14px;
+  padding: 12px 30px; cursor: pointer; box-shadow: 0 5px 0 #c14f42;
+}
+#overlay .start:active { transform: translateY(3px); box-shadow: 0 2px 0 #c14f42; }
+.loading { font-size: 14px; color: #8a7355; margin-top: 10px; }
+
+/* —— 面板内容（Agent 6）—— */
+#toast { pointer-events: none; }
+.panel { min-width: 230px; max-width: 340px; }
+.panel-foot { margin-top: 8px; font-size: 12px; color: #8a7355; }
+#panel-task { right: 12px; bottom: 78px; }
+#panel-build { left: 50%; bottom: 78px; transform: translateX(-50%); }
+#panel-settings { right: 12px; bottom: 78px; }
+#panel-info { left: 12px; bottom: 78px; min-width: 200px; }
+
+/* 任务列表 */
+.task-item { display: flex; align-items: center; gap: 8px; padding: 5px 2px; font-size: 14px; border-bottom: 1px dashed var(--panel-dk); }
+.task-item:last-child { border-bottom: none; }
+.task-item .box { width: 18px; height: 18px; flex: 0 0 18px; border: 3px solid var(--ink); border-radius: 5px; background: #fff; text-align: center; line-height: 13px; font-size: 12px; }
+.task-item.done .box { background: var(--coin); }
+.task-item.done .txt { text-decoration: line-through; color: #9b8a6e; }
+.task-item .bar { flex: 1; height: 8px; background: #efe2c6; border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; }
+.task-item .bar > i { display: block; height: 100%; background: var(--coin); }
+.task-item .num { font-size: 11px; color: #8a7355; min-width: 38px; text-align: right; }
+
+/* 建造网格 */
+#build-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.bitem { font-family: inherit; text-align: left; background: #fffdf6; border: 3px solid var(--ink); border-radius: 10px; padding: 6px 8px; cursor: pointer; box-shadow: 0 2px 0 var(--panel-dk); }
+.bitem:hover { background: #ffe9b8; }
+.bitem.sel { background: var(--coin); }
+.bitem .bn { font-weight: 800; font-size: 14px; }
+.bitem .bc { font-size: 12px; color: #a07a2e; font-weight: 700; }
+.bitem.poor { opacity: .55; }
+
+/* 客人信息卡 */
+#info-body { font-size: 13px; line-height: 1.8; color: #5a4a36; }
+#info-body b { color: var(--ink); }
+.mini-btn, .wide-btn { font-family: inherit; font-weight: 700; font-size: 13px; color: var(--ink); background: #ffe9b8; border: 3px solid var(--ink); border-radius: 9px; padding: 5px 12px; cursor: pointer; box-shadow: 0 2px 0 var(--panel-dk); margin-top: 8px; }
+.wide-btn { display: block; width: 100%; margin-top: 8px; }
+.wide-btn.danger { background: #f6b3aa; }
+.wide-btn:active, .mini-btn:active { transform: translateY(2px); box-shadow: none; }
+
+/* 语言切换 */
+.lang-label { font-size: 12px; color: #8a7355; font-weight: 700; margin-top: 2px; }
+.lang-row { display: flex; gap: 5px; flex-wrap: wrap; margin: 6px 0 2px; }
+.lang-btn { font-family: inherit; font-weight: 700; font-size: 12px; color: var(--ink); background: #fffdf6; border: 2px solid var(--ink); border-radius: 8px; padding: 4px 8px; cursor: pointer; box-shadow: 0 2px 0 var(--panel-dk); }
+.lang-btn:hover { background: #ffe9b8; }
+.lang-btn.active { background: var(--coin); }
+.lang-btn:active { transform: translateY(1px); box-shadow: none; }
+
+/* 区域切换按钮 */
+#zone-btns { display: flex; gap: 5px; }
+#zone-btns button { padding: 6px 9px; font-size: 13px; }
+#zone-btns button.locked { opacity: .55; background: #e7ddc8; }
+
+/* 自动测试报告 */
+#__report { position: absolute; left: 8px; bottom: 8px; z-index: 30; background: rgba(255,247,233,.95); border: 2px solid var(--ink); border-radius: 8px; padding: 6px 10px; font: 11px/1.5 monospace; white-space: pre; pointer-events: none; max-width: 420px; }
+
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="game"></canvas>
+
+<div id="ui">
+  <!-- 左上：房间 / 时段 / 满意度 -->
+  <div id="topleft" class="hidden">
+    <div class="zone" id="tl-zone">前台大厅</div>
+    <div class="sub"><span id="tl-time">清晨</span> · <span data-i18n="sat">满意度</span> <span id="tl-sat">★★★★★</span></div>
+  </div>
+
+  <!-- 顶部：房间切换标签（清晰的换房入口） -->
+  <div id="roombar" class="hidden"></div>
+
+  <!-- 底部 dock -->
+  <div id="dock" class="hidden">
+    <div class="stat"><span class="icoin"></span><span id="dk-coins">0</span></div>
+    <div class="stat"><span class="istar">★</span><span id="dk-stars">0</span></div>
+    <div class="sep"></div>
+    <button id="btn-task" data-i18n="btnTask">任务</button>
+    <button id="btn-build" data-i18n="btnBuild">建造</button>
+    <div class="sep"></div>
+    <button id="btn-settings" title="设置" data-i18n-title="settings">⚙</button>
+  </div>
+
+  <!-- 任务面板 -->
+  <div id="panel-task" class="panel hidden">
+    <h3 data-i18n="panelTask">任务清单</h3>
+    <div id="task-list"></div>
+    <div class="panel-foot" id="task-foot"></div>
+  </div>
+
+  <!-- 建造面板 -->
+  <div id="panel-build" class="panel hidden">
+    <h3 data-i18n="panelBuild">建造设施</h3>
+    <div id="build-grid"></div>
+    <div class="panel-foot" data-i18n="panelBuildFoot">点选设施后，在空地点击放置（按 Esc 取消）</div>
+  </div>
+
+  <!-- 客人信息卡 -->
+  <div id="panel-info" class="panel hidden">
+    <h3 id="info-title">客人信息</h3>
+    <div id="info-body"></div>
+    <button id="info-close" class="mini-btn" data-i18n="close">关闭</button>
+  </div>
+
+  <!-- 设置面板 -->
+  <div id="panel-settings" class="panel hidden">
+    <h3 data-i18n="settings">设置</h3>
+    <div class="lang-label" data-i18n="langLabel">语言</div>
+    <div class="lang-row" id="lang-row"></div>
+    <button id="btn-mute" class="wide-btn">声音：开</button>
+    <button id="btn-reset" class="wide-btn danger" data-i18n="reset">重新开始</button>
+    <div class="panel-foot" data-i18n="settingsFoot">进度会自动保存在本机</div>
+  </div>
+
+  <!-- 提示气泡 -->
+  <div id="toast"></div>
+
+  <!-- 标题 / 帮助 -->
+  <div id="overlay">
+    <div class="card">
+      <h1 data-i18n="title">线条小狗：动物温泉</h1>
+      <div class="en" data-i18n="subtitle">～ 像素风温泉经营小店 ～</div>
+      <p data-i18n-html="welcome">欢迎来到动物温泉！<br>把客人拖进温泉，建造更多设施吧！</p>
+      <div class="keys">
+        <span data-i18n="help1">· 顶部标签：切换房间　·　滚轮：缩放查看</span><br>
+        <span data-i18n="help2">· 拖动客人 → 温泉：安排泡汤</span><br>
+        <span data-i18n="help3">· 点击客人：查看喜好　·　点击「建造」：添置设施</span><br>
+        <span data-i18n="help4">· 空格：暂停　·　Esc：取消建造</span>
+      </div>
+      <button class="start" id="btn-start" data-i18n="start">开始营业</button>
+      <div class="loading" id="load-tip" data-i18n="loading">正在烧热水……</div>
+    </div>
+  </div>
+
+  <!-- 自动测试报告（auto=1 时显示） -->
+  <div id="__report" class="hidden"></div>
+</div>
+</div>
+
+<script>
+/* inlined from 文件/js/palette.js */
+/* palette.js — Locked color palette sampled from 715-3case references.
+ * Ground truth: 参考文件1 (official Line-Puppy IP key art) +
+ * 参考文件3/4/5 (pixel game floors 1F/3F + gameplay).
+ * Every module MUST use these named colors (or tints of them) so the whole
+ * game reads as one cohesive pixel-art piece. */
+(function () {
+  "use strict";
+  const LP = (window.LinePup = window.LinePup || {});
+  LP.PAL = {
+    // ---- line / ink ----
+    ink: "#241F1D",      // near-black warm outline (sampled #1C1C1A, warmed)
+    inkSoft: "#4A443F",
+    white: "#FFFFFF",
+
+    // ---- Line-Puppy IP (参考文件1) ----
+    pupBrown:  "#EECE9D",  // golden-retriever 小金毛 body
+    pupBrownSh:"#DCB67F",
+    pupBrownDk:"#BB8E54",
+    collarRed: "#F17667",  // red collar / accents
+    pupWhite:  "#FFFFFF",  // maltese 小白 body
+    pupWhiteSh:"#E3EDF1",
+    pupWhiteDk:"#C2CFD6",
+    tongue:    "#F2A6B0",
+    blush:     "#F8B4BC",
+    nose:      "#3A322E",
+
+    // ---- stone / outdoor ground (参考文件5) ----
+    stoneLt:    "#E4E7DD",
+    stone:      "#C3BFB4",
+    stoneMid:   "#A7A59B",
+    stoneDk:    "#8B877C",
+    stoneShadow:"#6F6B60",
+    pebble:     "#D8D6CC",
+
+    // ---- indoor aqua tile (参考文件5) ----
+    tileLt:  "#D6F1EC",
+    tile:    "#A9DEDA",
+    tileDk:  "#83BEBA",
+    tileLine:"#93CAC6",
+
+    // ---- wood (参考文件3 indoor 1F) ----
+    woodLt:   "#DCCBA9",
+    wood:     "#C89A5E",
+    woodMid:  "#A9885F",
+    woodDk:   "#8C6037",
+    woodShadow:"#6B4F31",
+
+    // ---- water ----
+    waterOut:  "#3CCCBD",  // outdoor turquoise onsen
+    waterOutLt:"#79E3D6",
+    waterOutDk:"#2AA89B",
+    waterIn:   "#3AA6CC",  // indoor blue pool
+    waterInLt: "#66C4E2",
+    waterInDk: "#2A82A8",
+    waterBig:  "#5CA1CC",
+    waterRed:  "#DD8089",  // red pool (3F)
+    waterRedLt:"#F0A2A9",
+    foam:      "#EAFBF8",
+
+    // ---- props ----
+    vendGreen: "#37A98A",
+    vendGreenDk:"#2A7E68",
+    vendRed:   "#E25B5B",
+    vendBlue:  "#4A90C2",
+    vendCream: "#F1E7D1",
+    vendingGlass:"#BFE9F2",
+    bamboo:    "#6E8B3D",
+    bambooDk:  "#53643A",
+    leaf:      "#82B26B",
+    leafDk:    "#5E8B4E",
+    lantern:   "#FFC46B",
+    lanternDk: "#E8973A",
+    rope:      "#B9A06F",
+
+    // ---- fx / ui ----
+    steam:   "#FFFFFF",
+    heart:   "#FF7E9D",
+    heartDk: "#E2546E",
+    sparkle: "#FFF6C8",
+    coin:    "#FFD25A",
+    coinDk:  "#E0A52E",
+    star:    "#FFE06B",
+    uiPanel: "#FFF7E9",
+    uiPanelDk:"#E7D3AC",
+    uiBrown: "#7A5A36",
+
+    // ---- sky / bg ----
+    skyTop: "#BDE7F3",
+    skyBot: "#EAF7FB",
+    snow:   "#FBFDFF",
+    snowSh: "#DCEAF2",
+  };
+
+  // small helper: hex -> rgba string
+  LP.rgba = function (hex, a) {
+    const h = hex.replace("#", "");
+    const n = parseInt(h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  };
+})();
+
+</script>
+<script>
+/* inlined from 文件/js/i18n.js */
+/* i18n.js — 多语言（中文 / English / 日本語 / 한국어）→ LP.I18N
+ *
+ * 集中管理全部用户可见文案。默认简体中文，可在「设置」里切换，选择持久化到 localStorage。
+ * 用法：
+ *   LP.I18N.t(key, vars)            —— 取主字符串，支持 {占位} 替换
+ *   LP.I18N.drink(中文饮品) / temp(中文温度) / animal(种类id)
+ *   LP.I18N.roomName(房间id) / roomShort(房间id)
+ *   LP.I18N.buildName(设施id) / buildDesc(设施id) / objText(任务id)
+ *   LP.I18N.apply(root)             —— 刷新所有带 data-i18n / data-i18n-html / data-i18n-title 的 DOM
+ *   LP.I18N.setLang(id)             —— 切换语言（触发 onchange）
+ */
+(function () {
+  "use strict";
+  const LP = (window.LinePup = window.LinePup || {});
+  const L = (zh, en, ja, ko) => ({ zh, en, ja, ko });
+
+  const LANGS = [
+    { id: "zh", label: "中文" },
+    { id: "en", label: "English" },
+    { id: "ja", label: "日本語" },
+    { id: "ko", label: "한국어" },
+  ];
+
+  /* ---------------- 主 UI 文案 ---------------- */
+  const S = {
+    title:    L("线条小狗：动物温泉", "Line Puppy: Animal Hot Spring", "ライン子犬：どうぶつ温泉", "라인 퍼피: 동물 온천"),
+    subtitle: L("～ 像素风温泉经营小店 ～", "～ A Cozy Pixel Onsen Shop ～", "～ ほのぼの像素風・温泉屋さん ～", "～ 아기자기 픽셀 온천 가게 ～"),
+    welcome:  L("欢迎来到动物温泉！小动物们会来泡汤、喝饮料、留下金币。<br>把客人拖进温泉，建造更多设施，完成任务解锁新区域吧！",
+                "Welcome to the Animal Hot Spring! Little animals come to soak, sip drinks and leave coins.<br>Drag guests into the springs, build more facilities, and finish tasks to unlock new rooms!",
+                "どうぶつ温泉へようこそ！動物たちがお風呂に入り、ドリンクを飲んで、コインを残していきます。<br>お客さまを温泉に入れ、施設を増やし、任務を達成して新しい部屋を解放しましょう！",
+                "동물 온천에 오신 것을 환영합니다! 동물들이 목욕하고 음료를 마시며 동전을 남겨요.<br>손님을 온천에 넣고 시설을 지어 임무를 완료해 새 방을 여세요!"),
+    help1: L("· 顶部标签：切换房间　·　滚轮：缩放查看", "· Top tabs: switch rooms · Wheel: zoom", "· 上部タブ：部屋切替 ・ ホイール：ズーム", "· 상단 탭: 방 전환 · 휠: 확대/축소"),
+    help2: L("· 拖动客人 → 温泉：安排泡汤", "· Drag a guest → a spring: seat them to soak", "· お客さまを温泉へドラッグ：入浴させる", "· 손님을 온천으로 드래그: 입욕시키기"),
+    help3: L("· 点击客人：查看喜好　·　点击「建造」：添置设施", "· Click a guest: see likes · Click \"Build\": add facilities", "· お客さまをクリック：好みを見る ・「建造」で施設を追加", "· 손님 클릭: 취향 보기 · 「건설」로 시설 추가"),
+    help4: L("· 空格：暂停　·　Esc：取消建造", "· Space: pause · Esc: cancel building", "· スペース：一時停止 ・ Esc：建造キャンセル", "· 스페이스: 일시정지 · Esc: 건설 취소"),
+    start:   L("开始营业", "Start", "開店する", "영업 시작"),
+    loading: L("正在烧热水……", "Heating the water…", "お湯をわかしています…", "물을 데우는 중…"),
+    ready:   L("热水烧好啦，点击开始营业！", "The water is ready — click Start!", "お湯がわきました！開店をクリック！", "물이 다 데웠어요. 영업 시작을 누르세요!"),
+
+    sat:      L("满意度", "Happy", "満足度", "만족도"),
+    btnTask:  L("任务", "Tasks", "任務", "임무"),
+    btnBuild: L("建造", "Build", "建造", "건설"),
+    settings: L("设置", "Settings", "設定", "설정"),
+    panelTask: L("任务清单", "Task List", "任務リスト", "임무 목록"),
+    medalFoot: L("奖章 {n} 枚 · 集齐奖章解锁新区域", "Medals {n} · Collect medals to unlock new rooms", "メダル {n} 枚 ・ 集めて新しい部屋を解放", "메달 {n}개 · 모아서 새 방 열기"),
+    panelBuild: L("建造设施", "Build Facilities", "施設を建造", "시설 건설"),
+    panelBuildFoot: L("点选设施后，在空地点击放置（按 Esc 取消）", "Pick a facility, then click an empty spot to place it (Esc to cancel)", "施設を選び、空き地をクリックで設置（Escでキャンセル）", "시설을 고르고 빈 곳을 눌러 배치 (Esc 취소)"),
+    guestInfo: L("客人信息", "Guest Info", "お客さま情報", "손님 정보"),
+    close: L("关闭", "Close", "閉じる", "닫기"),
+    muteOn: L("声音：开", "Sound: On", "サウンド：オン", "소리: 켜짐"),
+    muteOff: L("声音：关", "Sound: Off", "サウンド：オフ", "소리: 꺼짐"),
+    reset: L("重新开始", "Restart", "最初から", "다시 시작"),
+    settingsFoot: L("进度会自动保存在本机", "Progress is saved on this device", "進行はこの端末に自動保存されます", "진행 상황은 이 기기에 자동 저장됩니다"),
+    langLabel: L("语言", "Language", "言語", "언어"),
+    done: L("完成", "Done", "達成", "완료"),
+    species: L("物种", "Species", "種類", "종"),
+    prefTemp: L("喜好温度", "Favorite Temp", "好きな湯温", "선호 온도"),
+    favDrink: L("最爱饮品", "Favorite Drink", "好きなドリンク", "좋아하는 음료"),
+    mood: L("心情", "Mood", "気分", "기분"),
+    confirmReset: L("确定要清空所有进度、重新开张吗？", "Clear all progress and start over?", "すべての進行を消して最初からやり直しますか？", "모든 진행을 지우고 다시 시작할까요?"),
+    lock: L("·锁", " 🔒", " 🔒", " 🔒"),
+
+    period_morning: L("清晨", "Morning", "早朝", "아침"),
+    period_day: L("白天", "Daytime", "昼", "낮"),
+    period_dusk: L("黄昏", "Dusk", "夕暮れ", "황혼"),
+    period_night: L("夜晚", "Night", "夜", "밤"),
+
+    mood_soakMatch: L("心仪温度，好幸福～", "Perfect temperature, so happy~", "ちょうどいい湯温、幸せ～", "딱 좋은 온도, 행복해~"),
+    mood_soak: L("泡汤中，好舒服～", "Soaking, so comfy~", "入浴中、気持ちいい～", "목욕 중, 너무 편해~"),
+    mood_toBath: L("正要去泡汤", "Heading to the spring", "これから入浴", "목욕하러 가는 중"),
+    mood_toShop: L("想买杯饮料", "Want a drink", "ドリンクがほしい", "음료 마시고 싶어"),
+    mood_leaveHappy: L("心满意足，下次还来！", "Fully satisfied, will be back!", "大満足、また来るね！", "아주 만족, 또 올게요!"),
+    mood_leave: L("要回家啦", "Time to go home", "そろそろ帰るね", "집에 갈 시간"),
+    mood_wander: L("悠闲散步中", "Strolling around", "のんびり散歩中", "한가롭게 산책 중"),
+
+    taskDone: L("任务完成：{text}　＋{stars}★　获得奖章×1", "Task complete: {text}  +{stars}★ · Medal ×1", "任務達成：{text} ＋{stars}★ メダル×1", "임무 완료: {text}  +{stars}★ 메달×1"),
+    newRoom: L("新房间解锁：{name}！", "New room unlocked: {name}!", "新しい部屋解放：{name}！", "새 방 열림: {name}!"),
+    perfect: L("正好是心仪温度！", "That's the perfect temperature!", "ちょうど好みの湯温！", "딱 선호 온도예요!"),
+    seated: L("安排入座～", "Seated~", "ご案内しました～", "자리에 안내~"),
+    full: L("这个池子满员啦", "This spring is full", "この湯は満員です", "이 탕은 만원이에요"),
+    placeHow: L("放置「{name}」：点击空地（Esc 取消）", "Placing \"{name}\": click an empty spot (Esc to cancel)", "「{name}」を設置：空き地をクリック（Escでキャンセル）", "「{name}」 배치: 빈 곳 클릭 (Esc 취소)"),
+    cancelBuild: L("已取消建造", "Building cancelled", "建造をキャンセルしました", "건설 취소됨"),
+    noCoins: L("金币不足，再赚一点吧", "Not enough coins — earn a bit more", "コインが足りません、もう少し稼ごう", "코인이 부족해요. 조금 더 벌어요"),
+    cantBuild: L("这里不能建造哦", "Can't build here", "ここには建てられません", "여기엔 지을 수 없어요"),
+    built: L("「{name}」建好啦！容量＋{seats}", "\"{name}\" built! Capacity +{seats}", "「{name}」完成！定員＋{seats}", "「{name}」 완성! 정원 +{seats}"),
+    placed: L("「{name}」放置完成！", "\"{name}\" placed!", "「{name}」を設置しました！", "「{name}」 배치 완료!"),
+    open: L("温泉开张啦！把客人拖进池子试试～", "The onsen is open! Drag a guest into a spring~", "温泉開店！お客さまを湯に入れてみて～", "온천 개장! 손님을 탕에 넣어 보세요~"),
+    lockedRoom: L("该房间未解锁：需要 {n} 枚奖章", "Room locked: needs {n} medals", "この部屋は未解放：メダル {n} 枚必要", "잠긴 방: 메달 {n}개 필요"),
+    paused: L("已暂停", "Paused", "一時停止中", "일시정지"),
+    resume: L("继续营业～", "Back to business~", "営業再開～", "영업 재개~"),
+  };
+
+  /* ---------------- 温度（键=中文温度，用于内部数据） ---------------- */
+  const TEMPS = {
+    "冷": L("冷汤", "Cold", "冷たい", "차가움"),
+    "凉": L("凉汤", "Cool", "ぬるい", "시원함"),
+    "温": L("温汤", "Warm", "温め", "따뜻함"),
+    "热": L("热汤", "Hot", "熱い", "뜨거움"),
+  };
+
+  /* ---------------- 饮品（键=中文饮品，用于内部数据） ---------------- */
+  const DRINKS = {
+    "温泉水": L("温泉水", "Onsen Water", "温泉水", "온천수"),
+    "牛奶": L("牛奶", "Milk", "ミルク", "우유"),
+    "蜂蜜茶": L("蜂蜜茶", "Honey Tea", "はちみつ茶", "꿀차"),
+    "小鱼汤": L("小鱼汤", "Fish Broth", "小魚スープ", "북어국"),
+    "胡萝卜汁": L("胡萝卜汁", "Carrot Juice", "にんじんジュース", "당근 주스"),
+    "瓜子汽水": L("瓜子汽水", "Seed Soda", "ひまわりソーダ", "씨앗 소다"),
+    "热可可": L("热可可", "Hot Cocoa", "ホットココア", "핫코코아"),
+    "冰咖啡": L("冰咖啡", "Iced Coffee", "アイスコーヒー", "아이스 커피"),
+    "麦茶": L("麦茶", "Barley Tea", "麦茶", "보리차"),
+    "冰水": L("冰水", "Ice Water", "冷たい水", "얼음물"),
+    "薄荷茶": L("薄荷茶", "Mint Tea", "ミントティー", "민트티"),
+    "汽水": L("汽水", "Soda", "ソーダ", "탄산음료"),
+    "果汁": L("果汁", "Juice", "ジュース", "주스"),
+    "抹茶": L("抹茶", "Matcha", "抹茶", "말차"),
+  };
+
+  /* ---------------- 动物（键=种类 id） ---------------- */
+  const ANIMALS = {
+    white: L("小白", "Xiao Bai", "小白", "샤오바이"),
+    brown: L("小金毛", "Little Golden", "小金毛", "골든리트리버"),
+    cat: L("小猫", "Kitten", "子猫", "고양이"),
+    rabbit: L("小兔", "Bunny", "うさぎ", "토끼"),
+    hamster: L("仓鼠", "Hamster", "ハムスター", "햄스터"),
+    bear: L("小熊", "Bear", "くま", "곰"),
+    otter: L("水獭", "Otter", "カワウソ", "수달"),
+    shiba: L("柴犬", "Shiba", "柴犬", "시바견"),
+    penguin: L("企鹅", "Penguin", "ペンギン", "펭귄"),
+    frog: L("青蛙", "Frog", "カエル", "개구리"),
+  };
+
+  /* ---------------- 房间（键=房间 id；name / short） ---------------- */
+  const ROOMS = {
+    entrance: { name: L("前台大厅", "Front Lobby", "フロント", "프런트"), short: L("前台", "Lobby", "フロント", "프런트") },
+    indoor:   { name: L("室内温泉", "Indoor Baths", "室内温泉", "실내 온천"), short: L("室内", "Indoor", "室内", "실내") },
+    garden:   { name: L("露天石泉", "Stone Garden", "露天の石湯", "노천 돌탕"), short: L("石泉", "Garden", "石湯", "돌탕") },
+    bigred:   { name: L("大池·红汤", "Big & Red Pools", "大きな湯・紅湯", "큰탕·홍탕"), short: L("大池", "Big Pool", "大湯", "큰탕") },
+    snack:    { name: L("小吃·售货", "Snacks & Shops", "軽食・売店", "간식·매점"), short: L("小吃", "Snacks", "軽食", "간식") },
+  };
+
+  /* ---------------- 建造设施（键=设施 id；name / desc） ---------------- */
+  const BUILDS = {
+    wood:    { name: L("木盆浴", "Wooden Tub", "木の桶風呂", "나무 욕조"), desc: L("温汤·3位", "Warm · 3 seats", "温め・3人", "따뜻함·3명") },
+    stone:   { name: L("石泉", "Stone Spring", "石の湯", "돌 온천"), desc: L("温汤·3位", "Warm · 3 seats", "温め・3人", "따뜻함·3명") },
+    vend:    { name: L("自动售货机", "Vending Machine", "自動販売機", "자판기"), desc: L("卖饮料", "Sells drinks", "ドリンク販売", "음료 판매") },
+    snack:   { name: L("小吃摊", "Snack Stall", "軽食スタンド", "간식 가판대"), desc: L("卖小吃", "Sells snacks", "軽食販売", "간식 판매") },
+    towel:   { name: L("毛巾架", "Towel Rack", "タオル掛け", "수건 걸이"), desc: L("加人气", "+Appeal", "人気アップ", "인기 상승") },
+    plant:   { name: L("绿植", "Plant", "観葉植物", "화분"), desc: L("加人气", "+Appeal", "人気アップ", "인기 상승") },
+    lantern: { name: L("灯笼", "Lantern", "提灯", "등롱"), desc: L("加人气", "+Appeal", "人気アップ", "인기 상승") },
+  };
+
+  /* ---------------- 任务（键=任务 id；text） ---------------- */
+  const OBJS = {
+    serve: L("接待 5 位客人", "Serve 5 guests", "5人のお客さまを接待", "손님 5명 응대"),
+    earn:  L("累计赚取 200 金币", "Earn 200 coins total", "累計200コイン稼ぐ", "코인 200개 벌기"),
+    build: L("建造 1 座温泉", "Build 1 spring", "温泉を1つ建てる", "온천 1개 건설"),
+    happy: L("让 3 位客人满意离开", "Send 3 guests home happy", "3人を満足させて帰す", "손님 3명을 만족시켜 복귀"),
+    pref:  L("3 位客人泡到心仪温度", "3 guests soak in their favorite temp", "3人が好みの湯温に入る", "손님 3명이 선호 온도에 입욕"),
+    zone:  L("解锁 1 个新区域", "Unlock 1 new room", "新しい部屋を1つ解放", "새 방 1개 열기"),
+  };
+
+  const KEY = "linepup_lang";
+
+  function pick(table, k) { const e = table[k]; if (!e) return k; return e[I18N.cur] || e.zh || k; }
+  function sel(e) { return e ? (e[I18N.cur] || e.zh) : ""; } // 直接取一个 {zh,en,ja,ko} 对象
+
+  const I18N = (LP.I18N = {
+    LANGS: LANGS, cur: "zh", onchange: null,
+    has(id) { return LANGS.some((l) => l.id === id); },
+    init() {
+      let s = null;
+      const m = (location.search || "").match(/[?&]lang=([a-z]{2})/); // 支持 ?lang=en/ja/ko 直接指定
+      if (m) s = m[1];
+      if (!s) { try { s = localStorage.getItem(KEY); } catch (e) {} }
+      this.cur = this.has(s) ? s : "zh";
+    },
+    t(key, vars) {
+      let s = pick(S, key);
+      if (vars) for (const k in vars) s = String(s).split("{" + k + "}").join(vars[k]);
+      return s;
+    },
+    drink(zh) { return pick(DRINKS, zh); },
+    temp(zh) { return pick(TEMPS, zh); },
+    animal(type) { return pick(ANIMALS, type); },
+    roomName(id) { const r = ROOMS[id]; return r ? sel(r.name) : id; },
+    roomShort(id) { const r = ROOMS[id]; return r ? sel(r.short) : id; },
+    buildName(id) { const b = BUILDS[id]; return b ? sel(b.name) : id; },
+    buildDesc(id) { const b = BUILDS[id]; return b ? sel(b.desc) : id; },
+    objText(id) { return pick(OBJS, id); },
+    setLang(id) {
+      if (!this.has(id)) return;
+      this.cur = id;
+      try { localStorage.setItem(KEY, id); } catch (e) {}
+      document.documentElement.lang = (id === "zh" ? "zh-CN" : id);
+      if (this.onchange) this.onchange();
+    },
+    getLang() { return this.cur; },
+    /* 刷新所有带 data-i18n* 的静态 DOM */
+    apply(root) {
+      root = root || document;
+      root.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = this.t(el.getAttribute("data-i18n")); });
+      root.querySelectorAll("[data-i18n-html]").forEach((el) => { el.innerHTML = this.t(el.getAttribute("data-i18n-html")); });
+      root.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = this.t(el.getAttribute("data-i18n-title")); });
+      document.title = this.t("title");
+    },
+  });
+
+  I18N.init();
+})();
+
+</script>
+<script>
+/* inlined from 文件/js/engine.js */
+/* engine.js — Line Puppy Animal Hot Spring: shared pixel-art engine core.
+ *
+ * Responsibilities (FOUNDATION — stable contract, owned by pre-production):
+ *   - crisp integer-scaled pixel rendering (no upscale shimmer)
+ *   - sprite system (string-row pixel maps + prerender cache + flip/tint/alpha)
+ *   - default camera (world<->screen) — camera.js may replace with richer one
+ *   - fixed-timestep loop, input (pointer/drag/keys/wheel), tiny audio blips
+ *   - base particle pool + small math/util helpers
+ *
+ * Content modules (characters.js / scene.js / camera.js / effects.js / game.js)
+ * plug into the globals exposed here. See SPEC.md for the contracts.
+ */
+(function () {
+  "use strict";
+  const LP = (window.LinePup = window.LinePup || {});
+  LP.modules = LP.modules || {};
+
+  /* ---------------- utils ---------------- */
+  const U = (LP.U = {
+    clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
+    lerp: (a, b, t) => a + (b - a) * t,
+    approach(v, t, d) { return v < t ? Math.min(v + d, t) : Math.max(v - d, t); },
+    aabb: (ax, ay, aw, ah, bx, by, bw, bh) =>
+      ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by,
+    dist2(ax, ay, bx, by) { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; },
+    dist(ax, ay, bx, by) { return Math.sqrt(U.dist2(ax, ay, bx, by)); },
+    easeInOut: (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2),
+    easeOut: (t) => 1 - Math.pow(1 - t, 3),
+    easeOutBack(t) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); },
+    rng(seed) {
+      let a = (seed >>> 0) || 1;
+      return function () {
+        a |= 0; a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    },
+    pick: (rng, arr) => arr[(rng() * arr.length) | 0],
+    chance: (rng, p) => rng() < p,
+    round: Math.round,
+  });
+
+  /* ---------------- sprites ----------------
+   * Sprite def:
+   *   { name, w, h, key:{char:'#hex'}, frames:[ [row,row,...], ... ] }
+   *   '.' or ' ' = transparent. Each frame = h strings of length w.
+   * Frames are prerendered to 1px-per-cell offscreen canvases.
+   */
+  const Sprites = (LP.Sprites = {
+    define(def) {
+      def.frames = def.frames || [def.rows];
+      def._can = def.frames.map((rows) => Sprites._render(def, rows));
+      def._tint = {};
+      return def;
+    },
+    _render(def, rows) {
+      const c = document.createElement("canvas");
+      c.width = def.w; c.height = def.h;
+      const x = c.getContext("2d");
+      for (let y = 0; y < def.h; y++) {
+        const row = rows[y] || "";
+        for (let xx = 0; xx < def.w; xx++) {
+          const ch = row[xx];
+          if (!ch || ch === "." || ch === " ") continue;
+          const col = def.key[ch];
+          if (!col) continue;
+          x.fillStyle = col;
+          x.fillRect(xx, y, 1, 1);
+        }
+      }
+      return c;
+    },
+    _tinted(def, fi, color, amt) {
+      const id = fi + "|" + color + "|" + amt;
+      if (def._tint[id]) return def._tint[id];
+      const src = def._can[fi];
+      const c = document.createElement("canvas");
+      c.width = def.w; c.height = def.h;
+      const x = c.getContext("2d");
+      x.drawImage(src, 0, 0);
+      x.globalCompositeOperation = "source-atop";
+      x.globalAlpha = amt;
+      x.fillStyle = color;
+      x.fillRect(0, 0, def.w, def.h);
+      x.globalAlpha = 1;
+      x.globalCompositeOperation = "source-over";
+      def._tint[id] = c;
+      return c;
+    },
+    /* draw a frame. opts: {scale, flipX, alpha, tint, tintAmt, anchorX, anchorY}
+     * anchorX/Y in 0..1 shift the draw origin (default top-left). */
+    blit(ctx, def, frame, dx, dy, opts) {
+      opts = opts || {};
+      const n = def._can.length;
+      const fi = (((frame | 0) % n) + n) % n;
+      let can = def._can[fi];
+      if (opts.tint) can = Sprites._tinted(def, fi, opts.tint, opts.tintAmt == null ? 0.5 : opts.tintAmt);
+      const s = opts.scale || 1;
+      const w = def.w * s, h = def.h * s;
+      let ax = (opts.anchorX || 0) * w, ay = (opts.anchorY || 0) * h;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (opts.alpha != null) ctx.globalAlpha = opts.alpha;
+      if (opts.flipX) {
+        ctx.translate(Math.round(dx - ax) + w, Math.round(dy - ay));
+        ctx.scale(-1, 1);
+        ctx.drawImage(can, 0, 0, w, h);
+      } else {
+        ctx.drawImage(can, Math.round(dx - ax), Math.round(dy - ay), w, h);
+      }
+      ctx.restore();
+    },
+  });
+
+  /* ---------------- default camera ----------------
+   * camera.x/y = CENTER of view in world units. zoom = world-units scale.
+   * apply() rounds translation to whole virtual px for crisp output. */
+  const Camera = (LP.camera = {
+    x: 0, y: 0, zoom: 1, vw: 160, vh: 90,
+    bounds: null, // {minX,minY,maxX,maxY} optional, set by scene/camera module
+    setView(vw, vh) { this.vw = vw; this.vh = vh; },
+    center(wx, wy) { this.x = wx; this.y = wy; this._clamp(); },
+    _clamp() {
+      const b = this.bounds; if (!b) return;
+      const hx = this.vw / (2 * this.zoom), hy = this.vh / (2 * this.zoom);
+      if (b.maxX - b.minX >= 2 * hx) this.x = U.clamp(this.x, b.minX + hx, b.maxX - hx);
+      else this.x = (b.minX + b.maxX) / 2;
+      if (b.maxY - b.minY >= 2 * hy) this.y = U.clamp(this.y, b.minY + hy, b.maxY - hy);
+      else this.y = (b.minY + b.maxY) / 2;
+    },
+    apply(ctx) {
+      const z = this.zoom;
+      const tx = Math.round(this.vw / 2 - this.x * z);
+      const ty = Math.round(this.vh / 2 - this.y * z);
+      ctx.translate(tx, ty);
+      ctx.scale(z, z);
+    },
+    screenToWorld(sx, sy) {
+      const z = this.zoom;
+      return { x: this.x + (sx - this.vw / 2) / z, y: this.y + (sy - this.vh / 2) / z };
+    },
+    worldToScreen(wx, wy) {
+      const z = this.zoom;
+      return { x: this.vw / 2 + (wx - this.x) * z, y: this.vh / 2 + (wy - this.y) * z };
+    },
+  });
+
+  /* ---------------- base particle pool ----------------
+   * effects.js owns the fancy emitters; this is a generic pool they can reuse. */
+  const Particles = (LP.particles = {
+    list: [],
+    spawn(p) { this.list.push(p); return p; },
+    update(dt) {
+      const l = this.list;
+      for (let i = l.length - 1; i >= 0; i--) {
+        const p = l[i];
+        p.t += dt;
+        if (p.t >= p.life) { l.splice(i, 1); continue; }
+        if (p.vx != null) { p.x += p.vx * dt; p.y += p.vy * dt; if (p.g) p.vy += p.g * dt; }
+      }
+    },
+    draw(ctx) {
+      const l = this.list;
+      for (let i = 0; i < l.length; i++) {
+        const p = l[i];
+        if (p.draw) p.draw(ctx, p);
+        else {
+          ctx.globalAlpha = p.alpha == null ? 1 : p.alpha;
+          ctx.fillStyle = p.color || "#fff";
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size || 1, p.size || 1);
+        }
+      }
+      ctx.globalAlpha = 1;
+    },
+    clear() { this.list.length = 0; },
+  });
+
+  /* ---------------- audio (tiny blips, no assets) ---------------- */
+  const Audio2 = (LP.audio = {
+    ctx: null, muted: false,
+    ensure() { if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } return this.ctx; },
+    blip(freq, dur, type, vol) {
+      if (this.muted) return;
+      const ac = this.ensure(); if (!ac) return;
+      if (ac.state === "suspended") ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || "square";
+      o.frequency.value = freq || 440;
+      g.gain.value = (vol == null ? 0.06 : vol);
+      o.connect(g); g.connect(ac.destination);
+      const t = ac.currentTime;
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.12));
+      o.start(t); o.stop(t + (dur || 0.12) + 0.02);
+    },
+    coin() { this.blip(880, 0.08, "square", 0.05); this.blip(1320, 0.12, "square", 0.04); },
+    place() { this.blip(320, 0.1, "triangle", 0.06); },
+    happy() { [660, 880, 990].forEach((f, i) => setTimeout(() => this.blip(f, 0.12, "square", 0.05), i * 70)); },
+    bad() { this.blip(160, 0.18, "sawtooth", 0.05); },
+    click() { this.blip(520, 0.05, "square", 0.04); },
+  });
+
+  /* ---------------- input ---------------- */
+  const Input = (LP.input = {
+    sx: 0, sy: 0,       // screen (css px) pointer
+    vx: 0, vy: 0,       // virtual px
+    wx: 0, wy: 0,       // world
+    down: false, justDown: false, justUp: false,
+    downX: 0, downY: 0, dragDX: 0, dragDY: 0, dragged: false,
+    wheel: 0,
+    keys: {}, justKeys: {},
+    _canvas: null, _scale: 1, _dpr: 1,
+    bind(canvas, getScale) {
+      this._canvas = canvas; this._getScale = getScale;
+      const toLocal = (e) => {
+        const r = canvas.getBoundingClientRect();
+        this.sx = e.clientX - r.left; this.sy = e.clientY - r.top;
+      };
+      canvas.addEventListener("pointerdown", (e) => {
+        toLocal(e); this.down = true; this.justDown = true;
+        this.downX = this.sx; this.downY = this.sy; this.dragged = false;
+        canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!this._canvas) return;
+        const r = this._canvas.getBoundingClientRect();
+        this.sx = e.clientX - r.left; this.sy = e.clientY - r.top;
+        if (this.down) { this.dragDX = this.sx - this.downX; this.dragDY = this.sy - this.downY;
+          if (Math.abs(this.dragDX) + Math.abs(this.dragDY) > 4) this.dragged = true; }
+      });
+      window.addEventListener("pointerup", () => { if (this.down) { this.down = false; this.justUp = true; } });
+      canvas.addEventListener("wheel", (e) => { e.preventDefault(); this.wheel += Math.sign(e.deltaY); }, { passive: false });
+      window.addEventListener("keydown", (e) => { if (!this.keys[e.code]) this.justKeys[e.code] = true; this.keys[e.code] = true; });
+      window.addEventListener("keyup", (e) => { this.keys[e.code] = false; });
+    },
+    // call each frame AFTER camera update to refresh world coords
+    refresh() {
+      const sc = this._getScale ? this._getScale() : { scale: 1, dpr: 1 };
+      this.vx = this.sx / sc.scale; this.vy = this.sy / sc.scale;
+      const w = Camera.screenToWorld(this.vx, this.vy);
+      this.wx = w.x; this.wy = w.y;
+    },
+    endFrame() { this.justDown = false; this.justUp = false; this.wheel = 0; this.justKeys = {}; this.dragDX = 0; this.dragDY = 0; },
+    isDown(code) { return !!this.keys[code]; },
+    pressed(code) { return !!this.justKeys[code]; },
+  });
+
+  /* ---------------- boot / loop ---------------- */
+  const Engine = (LP.engine = {
+    canvas: null, ctx: null, dpr: 1, scale: 1,
+    VW: 0, VH: 0,
+    _upd: [], _ren: [], _last: 0, _acc: 0, _running: false,
+    STEP: 1 / 60,
+
+    boot(canvasId, opts) {
+      opts = opts || {};
+      this.canvas = document.getElementById(canvasId);
+      this.ctx = this.canvas.getContext("2d");
+      this.dpr = Math.min(window.devicePixelRatio || 1, opts.maxDpr || 2);
+      // 固定“房间”虚拟分辨率：整座房间恰好铺满一屏，不再横向/纵向滚动
+      this.roomW = opts.roomW || 480;
+      this.roomH = opts.roomH || 300;
+      this.stage = document.getElementById("stage");
+      Input.bind(this.canvas, () => ({ scale: this.scale, dpr: this.dpr }));
+      this.resize();
+      window.addEventListener("resize", () => this.resize());
+      return this;
+    },
+
+    resize() {
+      const c = this.canvas;
+      const winW = window.innerWidth, winH = window.innerHeight;
+      // 取能整除放下的最大整数倍缩放：房间等比铺满窗口、居中、留主题边框（letterbox）
+      let scale = Math.floor(Math.min(winW / this.roomW, winH / this.roomH));
+      scale = U.clamp(scale, 1, 12);
+      this.scale = scale;
+      this.VW = this.roomW;
+      this.VH = this.roomH;
+      const cssW = this.roomW * scale, cssH = this.roomH * scale;
+      c.style.width = cssW + "px";
+      c.style.height = cssH + "px";
+      c.width = Math.round(cssW * this.dpr);
+      c.height = Math.round(cssH * this.dpr);
+      if (this.stage) { this.stage.style.width = cssW + "px"; this.stage.style.height = cssH + "px"; }
+      Camera.setView(this.VW, this.VH);
+      Camera._clamp(); // 保持当前缩放（默认 1=整房铺满），仅夹取边界
+      if (LP.scene && LP.scene.onResize) LP.scene.onResize(this.VW, this.VH);
+    },
+
+    onUpdate(fn) { this._upd.push(fn); },
+    onRender(fn) { this._ren.push(fn); },
+
+    start() {
+      if (this._running) return;
+      this._running = true;
+      this._last = performance.now();
+      const frame = (now) => {
+        if (!this._running) return;
+        let dt = (now - this._last) / 1000; this._last = now;
+        if (dt > 0.25) dt = 0.25;
+        this._acc += dt;
+        let guard = 0;
+        while (this._acc >= this.STEP && guard < 5) {
+          this._update(this.STEP); this._acc -= this.STEP; guard++;
+        }
+        this._render();
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    },
+    stop() { this._running = false; },
+
+    _update(dt) {
+      Input.refresh(); // fresh world coords for this frame's update fns
+      Camera._clamp();
+      for (const f of this._upd) f(dt);
+      Particles.update(dt);
+      Input.endFrame();
+    },
+
+    _render() {
+      const ctx = this.ctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      // base transform: virtual px -> device px
+      ctx.setTransform(this.scale * this.dpr, 0, 0, this.scale * this.dpr, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      for (const f of this._ren) f(ctx);
+    },
+  });
+
+  /* helper: run a fn within the camera transform (world space) */
+  LP.inWorld = function (ctx, fn) {
+    ctx.save();
+    Camera.apply(ctx);
+    ctx.imageSmoothingEnabled = false;
+    fn(ctx);
+    ctx.restore();
+  };
+
+  LP.registerModule = function (name, obj) { LP.modules[name] = obj; LP[name] = obj; return obj; };
+})();
+
+</script>
+<script>
+/* inlined from 文件/js/characters.js */
+/* characters.js — 角色建模（Agent 3）→ LP.Characters
+ *
+ * 纯绘制 + 动画模块（无 AI/行为，game.js 负责行为）。
+ * 风格依据：参考文件1（线条小狗 IP：粗黑描边、豆豆眼、小嘴、圆润胖身体、粉色系填色）
+ *           参考文件5（泡温泉时头裹白毛巾的游戏实机造型）。
+ * 所有动物 16px 宽、22px 高画布（身体约 18–22px），统一行布局：
+ *   r0–r4  耳朵区（按物种不同）
+ *   r5–r12 头部（豆豆眼 r8-9 / 鼻 r10 / 嘴 r11）
+ *   r13    脖子/项圈
+ *   r14–r19 身体（r16 为手臂行）
+ *   r20–r21 腿脚
+ * 动画帧由“站立基准帧”通过行手术派生，保证每个物种的各动画外形一致。
+ *
+ * 字符表（所有物种共用，颜色经各物种 key 映射到 PAL）：
+ *   o/e 墨线(眼)  n 鼻  u 舌  b 腮红  c 红项圈  g 金币色吊牌  i 内耳粉
+ *   p 粉鼻  m 米色嘴/腹  w 白  k 喙  f 脚掌  B 身体  S 阴影/条纹  D 深色
+ *   E 耳朵色  L 腿脚色  G 腹色2  T/t 毛巾白/毛巾阴影
+ */
+(function () {
+  "use strict";
+  const LP = (window.LinePup = window.LinePup || {});
+  const PAL = LP.PAL;
+  const BLANK = "................";
+
+  /* ---------------- 共用 key（各物种再覆盖 B/S/D/E/L/G） ---------------- */
+  const KEY_BASE = {
+    o: PAL.ink, e: PAL.ink, n: PAL.nose, u: PAL.tongue, b: PAL.blush,
+    c: PAL.collarRed, g: PAL.coin, i: PAL.blush, p: PAL.blush,
+    m: PAL.vendCream, w: PAL.white, k: PAL.lanternDk, f: PAL.lanternDk,
+    T: PAL.white, t: PAL.snowSh,
+  };
+  function key(extra) { return Object.assign({}, KEY_BASE, extra); }
+
+  /* ---------------- 默认面部参数（行手术用） ---------------- */
+  const FACE_STD = { mouthRow: 11, mx0: 6, mx1: 9, bg: "B", tongueRow: 12,
+    eyeRow: 8, eyeX: [4, 10], sparkle: "w", blushRow: 10, blushX: [3, 12] };
+
+  /* ---------------- 物种定义 ---------------- */
+  const CFG = {
+    /* 小白（马尔济斯）— 白色蓬松垂耳 */
+    white: {
+      label: "小白", temp: "warm", drink: "牛奶", foot: { w: 14, h: 12 },
+      face: Object.assign({}, FACE_STD, { sparkle: "g" }),
+      key: key({ B: PAL.pupWhite, S: PAL.pupWhiteSh, D: PAL.pupWhiteDk, E: PAL.pupWhiteSh, L: PAL.pupWhiteSh }),
+      rows: [
+        "................",
+        "................",
+        "................",
+        "................",
+        "...oooooooooo...",
+        "..oBBBBBBBBBBo..",
+        ".oSBBBBBBBBBBSo.",
+        ".oSBBBBBBBBBBSo.",
+        ".oSBeBBBBBeBBSo.",
+        ".oSBeBBBBBeBBSo.",
+        ".oSBBBBnnBBBBSo.",
+        ".oSBBBoBBoBBBSo.",
+        ".oSBBBBBBBBBBSo.",
+        "..oSo......oSo..",
+        "..oBBBBBBBBBBo..",
+        ".oBBBBBBBBBBBBo.",
+        "oBBBBBBBBBBBBBBo",
+        ".oBBBBBBBBBBBBo.",
+        ".oBBBBBBBBBBBBo.",
+        "..oBBBBBBBBBBo..",
+        "...oLLo..oLLo...",
+        "..oLLLo..oLLLo..",
+      ],
+    },
+    /* 小金毛（金毛巡回犬）— 棕色垂耳 + 红项圈 + 吐舌 */
+    brown: {
+      label: "小金毛", temp: "warm", drink: "蜂蜜茶", foot: { w: 14, h: 12 },
+      face: Object.assign({}, FACE_STD),
+      key: key({ B: PAL.pupBrown, S: PAL.pupBrownSh, D: PAL.pupBrownDk, E: PAL.pupBrownDk, L: PAL.pupBrownSh }),
+      rows: [
+        "................",
+        "................",
+        "................",
+        "................",
+        "...oooooooooo...",
+        "..oBBBBBBBBBBo..",
+        ".oEBBBBBBBBBBEo.",
+        ".oEBBBBBBBBBBEo.",
+        ".oEBeBBBBBeBBEo.",
+        ".oEBeBBBBBeBBEo.",
+        ".oEBBBBnnBBBBEo.",
+        ".oEBBBoBBoBBBEo.",
+        ".oEBBBBuuBBBBEo.",
+        "..oEo......oEo..",
+        "..oBcccggcccBo..",
+        ".oBBBBBBBBBBBBo.",
+        "oBBBBBBBBBBBBBBo",
+        ".oBBBBBBBBBBBBo.",
+        ".oBBBBBBBBBBBBo.",
+        "..oBBBBBBBBBBo..",
+        "...oLLo..oLLo...",
+        "..oLLLo..oLLLo..",
+      ],
+    },
+    /* 小猫 — 灰猫、尖耳粉心、额头条纹、侧尾 */
+    cat: {
+      label: "小猫", temp: "hot", drink: "小鱼汤", foot: { w: 14, h: 12 },
+      face: Object.assign({}, FACE_STD),
+      key: key({ B: PAL.stoneMid, S: PAL.stoneDk, D: PAL.stoneShadow, E: PAL.stoneDk, L: PAL.stoneDk }),
+      rows: [
+        "................",
+        "................",
+        "oo............oo",
+        "oiio........oiio",
+        "oiBo........oBio",
+        "oBBooooooooooBBo",
+        ".ooBBBBBBBBBBoo.",
+        ".oBBSSBBSSBBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBBBBnnBBBBBo.",
+        ".oBBBBoBBoBBBBo.",
+        ".oBBBBBBBBBBBBo.",
+        "..oBBBBBBBBBBo..",
+        "..oBBBBBBBBBBo..",
+        ".oBBBBBBBBBBBBo.",
+        "oBBBBBBBBBBBBBBo",
+        "oSBBBBBBBBBBBBo.",
+        "oSoBBBBBBBBBBBBo",
+        ".oSBBBBBBBBBBBo.",
+        "...oLLo..oLLo...",
+        "..oLLLo..oLLLo..",
+      ],
+    },
+    /* 小兔 — 白兔、长耳粉心、粉鼻、尾绒球 */
+    rabbit: {
+      label: "小兔", temp: "warm", drink: "胡萝卜汁", foot: { w: 14, h: 12 },
+      face: Object.assign({}, FACE_STD, { sparkle: "g" }),
+      key: key({ B: PAL.pupWhite, S: PAL.pupWhiteSh, D: PAL.pupWhiteDk, E: PAL.pupWhiteSh, L: PAL.pupWhiteSh }),
+      rows: [
+        "..oo........oo..",
+        "..oio......oio..",
+        "..oio......oio..",
+        "..oio......oio..",
+        "..oio......oio..",
+        "..oiooooooooio..",
+        "..ooBBBBBBBBoo..",
+        ".oBBBBBBBBBBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBBBBppBBBBBo.",
+        ".oBBBBoBBoBBBBo.",
+        ".oBBBBBBBBBBBBo.",
+        "..oBBBBBBBBBBo..",
+        "..oBBBBBBBBBBo..",
+        ".oBBBBBBBBBBBBo.",
+        "oBBBBBBBBBBBBBBo",
+        ".oBBBBBBBBBBBBo.",
+        ".oBBBBBBBBBBBow.",
+        "..oBBBBBBBBBBo..",
+        "...oLLo..oLLo...",
+        "..oLLLo..oLLLo..",
+      ],
+    },
+    /* 仓鼠 — 棕黄、圆耳、大腮帮米嘴、米腹 */
+    hamster: {
+      label: "仓鼠", temp: "warm", drink: "瓜子汽水", foot: { w: 14, h: 12 },
+      face: Object.assign({}, FACE_STD, { bg: "m" }),
+      key: key({ B: PAL.woodLt, S: PAL.pupBrown, D: PAL.pupBrownSh, E: PAL.pupBrownSh, L: PAL.pupBrown }),
+      rows: [
+        "................",
+        "................",
+        "................",
+        "..oo........oo..",
+        "..oEo......oEo..",
+        "....oooooooo....",
+        "..ooBBBBBBBBoo..",
+        ".oBBBBBBBBBBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBBmmnnmmBBBo.",
+        ".oBBBmoBBomBBBo.",
+        ".oBBmmmmmmmmBBo.",
+        "..oBBBBBBBBBBo..",
+        "..oBBmmmmmmBBo..",
+        ".oBBmmmmmmmmBBo.",
+        "oBBBmmmmmmmmBBBo",
+        ".oBBmmmmmmmmBBo.",
+        ".oBBBBBBBBBBBBo.",
+        "..oBBBBBBBBBBo..",
+        "...oLLo..oLLo...",
+        "..oLLLo..oLLLo..",
+      ],
+    },
+    /* 小熊 — 棕熊、圆耳、米色口鼻 */
+    bear: {
+      label: "小熊", temp: "hot", drink: "热可可", foot: { w: 15, h: 12 },
+      face: Object.assign({}, FACE_STD, { bg: "m" }),
+      key: key({ B: PAL.woodMid, S: PAL.woodDk, D: PAL.woodShadow, E: PAL.woodDk, L: PAL.woodDk }),
+      rows: [
+        "................",
+        "................",
+        "................",
+        "..oo........oo..",
+        ".oEEo......oEEo.",
+        ".oEEooooooooEEo.",
+        "..ooBBBBBBBBoo..",
+        ".oBBBBBBBBBBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBBmmnnmmBBBo.",
+        ".oBBBmoBBomBBBo.",
+        ".oBBBmmmmmmBBBo.",
+        "..oBBBBBBBBBBo..",
+        "..oBBBBBBBBBBo..",
+        ".oBBBmmmmmmBBBo.",
+        "oBBBmmmmmmmmBBBo",
+        ".oBBBmmmmmmBBBo.",
+        ".oBBBBBBBBBBBBo.",
+        "..oBBBBBBBBBBo..",
+        "...oLLo..oLLo...",
+        "..oLLLo..oLLLo..",
+      ],
+    },
+    /* 水獭 — 棕、小圆耳、米色口鼻腹、粗尾 */
+    otter: {
+      label: "水獭", temp: "cool", drink: "冰咖啡", foot: { w: 14, h: 12 },
+      face: Object.assign({}, FACE_STD, { bg: "m" }),
+      key: key({ B: PAL.wood, S: PAL.woodMid, D: PAL.woodDk, E: PAL.woodDk, L: PAL.woodMid }),
+      rows: [
+        "................",
+        "................",
+        "................",
+        "................",
+        "..oEo......oEo..",
+        "....oooooooo....",
+        "..ooBBBBBBBBoo..",
+        ".oBBBBBBBBBBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBeBBBBBeBBBo.",
+        ".oBBBmmnnmmBBBo.",
+        ".oBBBmoBBomBBBo.",
+        ".oBBBmmmmmmBBBo.",
+        "..oBBBBBBBBBBo..",
+        "..oBBmmmmmmBBo..",
+        ".oBBmmmmmmmmBBo.",
+        "oBBBmmmmmmmmBBBo",
+        ".oBBmmmmmmmmBBo.",
+        "oDBBBBBBBBBBBBBo",
+        "oDDoBBBBBBBBBo..",
+        "...oLLo..oLLo...",
+        "..oLLLo..oLLLo..",
+      ],
+    },
+    /* 柴犬 — 橘、尖耳、米色腮帮嘴套 */
+    shiba: {
+      label: "柴犬", temp: "warm", drink: "麦茶", foot: { w: 14, h: 12 },
+      face: Object.assign({}, FACE_STD, { bg: "m" }),
+      key: key({ B: PAL.lanternDk, S: PAL.wood, D: PAL.woodDk, E: PAL.wood, L: PAL.wood }),
+      rows: [
+        "................",
+        "................",
+        "oo............oo",
+        "ommo........ommo",
+        "omBo........oBmo",
+        "oBBooooooooooBBo",
+        ".ooBBBBBBBBBBoo.",
+        ".ommBBBBBBBBmmo.",
+        ".ommeBBBBBemmmo.",
+        ".ommeBBBBBemmmo.",
+        ".ommmmBnnBmmmmo.",
+        ".ommmBoBBoBmmmo.",
+        ".ommmmmmmmmmmmo.",
+        "..oBBBBBBBBBBo..",
+        "..oBBmmmmmmBBo..",
+        ".oBBmmmmmmmmBBo.",
+        "oBBBmmmmmmmmBBBo",
+        ".oBBmmmmmmmmBBo.",
+        ".oBBBBBBBBBBBBo.",
+        "..oBBBBBBBBBBo..",
+        "...oLLo..oLLo...",
+        "..oLLLo..oLLLo..",
+      ],
+    },
+    /* 企鹅 — 黑白、白脸白腹、橙喙橙蹼 */
+    penguin: {
+      label: "企鹅", temp: "cold", drink: "冰水", foot: { w: 14, h: 12 },
+      face: { mouthRow: 11, mx0: 7, mx1: 8, bg: "w", tongueRow: 12,
+        eyeRow: 8, eyeX: [5, 10], sparkle: false, blushRow: 11, blushX: [3, 12] },
+      key: key({ B: PAL.inkSoft, S: PAL.ink, D: PAL.ink, E: PAL.ink, L: PAL.lanternDk }),
+      rows: [
+        "................",
+        "................",
+        "................",
+        "................",
+        "....oooooooo....",
+        "..ooBBBBBBBBoo..",
+        ".oBBBBBBBBBBBBo.",
+        ".oBBwwwwwwwwBBo.",
+        ".oBBwewwwwewBBo.",
+        ".oBBwwkkkkwwBBo.",
+        ".oBBwwkkkkwwBBo.",
+        ".oBBwwwwwwwwBBo.",
+        ".oBBBwwwwwwBBBo.",
+        "..oBBBBBBBBBBo..",
+        "..oBBwwwwwwBBo..",
+        ".oBBwwwwwwwwBBo.",
+        "oBBBwwwwwwwwBBBo",
+        ".oBBwwwwwwwwBBo.",
+        ".oBBBwwwwwwBBBo.",
+        "..oBBBBBBBBBBo..",
+        "...oLLo..oLLo...",
+        "..oLLLo..oLLLo..",
+      ],
+    },
+    /* 青蛙 — 绿、头顶眼泡、阔嘴、浅腹、蹼足 */
+    frog: {
+      label: "青蛙", temp: "cool", drink: "薄荷茶", foot: { w: 15, h: 12 },
+      face: { mouthRow: 11, mx0: 5, mx1: 10, bg: "B", tongueRow: 12,
+        eyeRow: 4, eyeX: [3, 12], sparkle: false, blushRow: 9, blushX: [2, 13] },
+      key: key({ B: PAL.vendGreen, S: PAL.vendGreenDk, D: PAL.vendGreenDk, E: PAL.vendGreenDk, L: PAL.vendGreenDk, G: PAL.tileLt }),
+      rows: [
+        "................",
+        "................",
+        "..oo........oo..",
+        ".owwo......owwo.",
+        ".oweo......oewo.",
+        ".oBBooooooooBBo.",
+        ".oBBBBBBBBBBBBo.",
+        "oBBBBBBBBBBBBBBo",
+        "oBBBBBBBBBBBBBBo",
+        ".oBBBBBBBBBBBBo.",
+        ".oBBBeBBBBeBBBo.",
+        ".oBBoBBBBBBoBBo.",
+        ".oBBBooooooBBBo.",
+        "..oBBBBBBBBBBo..",
+        "..oBBGGGGGGBBo..",
+        ".oBBGGGGGGGGBBo.",
+        "oBBBGGGGGGGGBBBo",
+        ".oBBGGGGGGGGBBo.",
+        ".oBBBBBBBBBBBBo.",
+        "..oBBBBBBBBBBo..",
+        "..oLLo....oLLo..",
+        ".oLLLLo..oLLLLo.",
+      ],
+    },
+  };
+
+  /* ---------------- 行手术：由站立帧派生各动画 ---------------- */
+  // 走路腿姿（替换 r20–r21；null = 用站姿并拢腿）
+  const WALK_LEGS = [
+    ["..oLLo...oLLo...", ".oLLo....oLLo..."],
+    null,
+    ["...oLLo...oLLo..", "...oLLo....oLLo."],
+    null,
+  ];
+  const WALK_BOB = [0, -1, 0, -1]; // 身体起伏
+
+  function paintMouth(rows, f, kind) {
+    const r = rows.slice();
+    const line = r[f.mouthRow].split("");
+    for (let x = f.mx0; x <= f.mx1; x++) if (line[x] !== "o") line[x] = f.bg;
+    if (kind === "smile") {
+      for (let x = f.mx0; x <= f.mx1; x++) line[x] = "e";
+      r[f.mouthRow] = line.join("");
+      if (f.tongueRow != null) {
+        const t = r[f.tongueRow].split("");
+        for (let x = f.mx0 + 1; x <= f.mx1 - 1; x++) if (t[x] !== "o") t[x] = "u";
+        r[f.tongueRow] = t.join("");
+      }
+    } else { // 惊讶小圆嘴
+      const m = (f.mx0 + f.mx1) >> 1;
+      line[m] = "e"; if (m + 1 <= 14) line[m + 1] = "e";
+      r[f.mouthRow] = line.join("");
+    }
+    return r;
+  }
+  function paintBlush(rows, f) {
+    const r = rows.slice();
+    const line = r[f.blushRow].split("");
+    for (const x of f.blushX) if (line[x] && line[x] !== "o") line[x] = "b";
+    r[f.blushRow] = line.join("");
+    return r;
+  }
+  function paintArmsUp(rows) {
+    const r = rows.slice();
+    // 举爪欢呼：头两侧各伸出 2px 小爪（r12–r13）
+    for (const y of [12, 13]) {
+      const a = r[y].split("");
+      a[0] = "o"; a[1] = "B"; a[14] = "B"; a[15] = "o";
+      r[y] = a.join("");
+    }
+    return r;
+  }
+  function paintSparkleEyes(rows, f) {
+    const r = rows.slice();
+    for (let dy = 0; dy <= 1; dy++) {
+      const y = f.eyeRow + dy;
+      const line = r[y].split("");
+      for (const x of f.eyeX) if (line[x] === "e") line[x] = f.sparkle;
+      r[y] = line.join("");
+    }
+    return r;
+  }
+
+  function makeFrames(cfg) {
+    const s = cfg.rows, f = cfg.face;
+    // idle 2 帧：呼吸（删一行身体、顶部补空行 → 身体压缩 1px）
+    const idle = [s, [BLANK].concat(s.slice(0, 18)).concat(s.slice(19))];
+    // walk 4 帧
+    const walk = WALK_LEGS.map((leg) => {
+      if (!leg) return s;
+      const r = s.slice();
+      r[20] = leg[0]; r[21] = leg[1];
+      return r;
+    });
+    // happy 2 帧：张嘴笑+舌、腮红、举爪；第 2 帧星星眼
+    const happy = [0, 1].map((k) => {
+      let r = paintArmsUp(paintBlush(paintMouth(s, f, "smile"), f));
+      if (k === 1 && f.sparkle) r = paintSparkleEyes(r, f);
+      return r;
+    });
+    // drag 1 帧：四肢张开下垂 + 惊讶嘴
+    let dr = paintMouth(s, f, "surprise");
+    dr = dr.slice();
+    dr[15] = "oBBoBBBBBBBBoBBo";
+    dr[20] = "..oLLo....oLLo.."; dr[21] = "..oLLo....oLLo..";
+    // sit 1 帧：盘腿坐姿，脚掌朝前
+    const si = s.slice();
+    si[17] = ".oBBBBBBBBBBBBo.";
+    si[18] = "oBBBBBBBBBBBBBBo";
+    si[19] = "oLLBBBBBBBBBBLLo";
+    si[20] = "oLLo.oBBBBo.oLLo";
+    si[21] = ".oo..........oo.";
+    // soak 2 帧：只露头颈（r0–r13），第 2 帧下沉 1px 做漂浮
+    const soak = [s.slice(0, 14), [BLANK].concat(s.slice(0, 13))];
+    return { idle, walk, happy, drag: [dr], sit: [si], soak };
+  }
+
+  /* ---------------- 白毛巾（泡温泉时裹头，全物种共用） ---------------- */
+  const TOWEL_ROWS = [
+    "................",
+    "...oooooooooo...",
+    "..oTTTTTTTTTTo..",
+    ".oTTTTTTTTTTTTo.",
+    ".oTttttttttttTo.",
+    ".oTTTTTTTTTTTTo.",
+    "..oTo......oTo..",
+    "................",
+  ];
+  const TOWEL = LP.Sprites.define({
+    name: "ch_towel", w: 16, h: 8, key: key({}),
+    frames: [TOWEL_ROWS, [BLANK].concat(TOWEL_ROWS.slice(0, 7))],
+  });
+
+  /* ---------------- 组装 types ---------------- */
+  const TYPES = {};
+  for (const id in CFG) {
+    const cfg = CFG[id];
+    const frames = makeFrames(cfg);
+    const defs = {};
+    for (const an in frames) {
+      defs[an] = LP.Sprites.define({
+        name: "ch_" + id + "_" + an, w: 16, h: frames[an][0].length,
+        key: cfg.key, frames: frames[an],
+      });
+    }
+    TYPES[id] = {
+      label: cfg.label, temp: cfg.temp, drink: cfg.drink,
+      foot: cfg.foot, defs: defs,
+    };
+  }
+
+  /* ---------------- 选中光圈（脚下像素环） ---------------- */
+  function drawRing(ctx, x, y, t) {
+    const n = 16;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + t * 2;
+      const px = Math.round(x + Math.cos(a) * 9);
+      const py = Math.round(y + 1 + Math.sin(a) * 3);
+      ctx.fillStyle = (i & 1) ? PAL.coin : PAL.white;
+      ctx.fillRect(px, py, 1, 1);
+    }
+  }
+
+  /* ---------------- 模块接口 ---------------- */
+  const Characters = {
+    types: TYPES,
+    list: Object.keys(TYPES),
+    anims: ["idle", "walk", "soak", "happy", "drag", "sit"],
+
+    /* 世界空间绘制，脚底锚在 (x,y)。t = 秒（单调递增浮点）。
+     * opts: { dir:+1|-1, towel:bool, scale, mood, selected, bobSeed } */
+    draw(ctx, type, anim, t, x, y, opts) {
+      const tp = TYPES[type] || TYPES.white;
+      opts = opts || {};
+      const tt = (t || 0) + (opts.bobSeed || 0);
+      if (opts.mood === "happy" && anim === "idle") anim = "happy";
+      const def = tp.defs[anim] || tp.defs.idle;
+      let fi = 0, dy = y;
+      switch (anim) {
+        case "idle":  fi = (tt / 0.45) | 0; break;
+        case "walk":  fi = (tt / 0.13) | 0; dy = y + WALK_BOB[fi % 4]; break;
+        case "soak":  fi = (tt / 0.55) | 0; break;
+        case "happy": fi = (tt / 0.16) | 0; dy = y - ((fi % 2) ? 2 : 0); break;
+        case "drag":  dy = y + Math.round(Math.sin(tt * 7)); break;
+        default: break;
+      }
+      const bo = { scale: opts.scale || 1, flipX: opts.dir < 0, anchorX: 0.5, anchorY: 1 };
+      if (opts.selected) drawRing(ctx, x, y, tt);
+      LP.Sprites.blit(ctx, def, fi, x, dy, bo);
+      // 泡温泉裹白毛巾（opts.towel===false 时不画）
+      if (anim === "soak" && opts.towel !== false) {
+        LP.Sprites.blit(ctx, TOWEL, fi % 2, x, dy - 7, bo);
+      }
+    },
+
+    /* 放置/碰撞脚印（身体占地，非整张画布） */
+    size(type) {
+      const tp = TYPES[type] || TYPES.white;
+      return { w: tp.foot.w, h: tp.foot.h };
+    },
+  };
+
+  LP.registerModule("Characters", Characters);
+})();
+
+</script>
+<script>
+/* inlined from 文件/js/scene.js */
+/* scene.js — 场景建模（Agent 4）→ LP.Scene
+ *
+ * 一整条横向“楼层”，从左到右分 5 个区（入口前台 / 室内温泉 / 露天石泉 /
+ * 大池红汤 / 小吃售货）。风格严格对齐 参考文件3(1F室内) / 参考文件4(3F露天) /
+ * 参考文件5(实机特写)：石头圆池、木框室内池、长方形大池、红汤池、售货机、
+ * 小吃摊、毛巾架、长椅、吊灯、竹子、石头、盆栽、前台。
+ *
+ * 分层渲染（关键：让泡汤的动物“浸”在水里）：
+ *   renderGround(ctx)    1. 天空/墙面/地面砖石（全部预渲染到离屏）
+ *   renderProps(ctx)     2. 静态道具（预渲染）
+ *   renderBathsBack(ctx) 3. 池内：水底色+钙华网纹+后/侧池沿（预渲染）
+ *   ── game.js 此时在座位画“泡汤”动物（头+肩）──
+ *   renderBathsFront(ctx,t) 5. 前池沿+动画水面（涟漪/高光/泡沫/水线），盖住动物下半身
+ *   ── game.js 再画站立/行走的动物 ──
+ *
+ * 静态层在 build() 预渲染到离屏 canvas，每帧 drawImage；只有水面动画逐帧绘制。
+ * 纯 PAL 颜色 + 1px 墨线描边，像素对齐、无抗锯齿。
+ */
+(function () {
+  "use strict";
+  const LP = (window.LinePup = window.LinePup || {});
+  const P = LP.PAL;
+  const U = LP.U;
+  const rgba = LP.rgba;
+  const TILE = 16;
+
+  /* ---------------- 房间尺寸（一个房间 = 一屏，不再滚动） ---------------- */
+  const WORLD = { w: 480, h: 300 };
+  const SKY_H = 24;   // 顶部天空色带
+  const WALL_H = 62;  // 后墙底边（地面从这里开始）
+
+  /* ---------------- 房间定义（坐标均为房间内 0..480 × 0..300） ----------------
+   * ground: wood/tile/stone/grass；baths/props 布局在房间内；entrance=客人进出门垫。
+   * rect 类池(wood/big/red): x,y,w,h 外框；round 类池(stone): cx,cy,rx,ry。*/
+  const ROOMS = [
+    { id: "entrance", name: "前台大厅", short: "前台", ground: "wood", entrance: { x: 240, y: 284 },
+      baths: [ { id: "b0", kind: "wood", x: 286, y: 104, w: 150, h: 96, temp: "温", n: 3 } ],
+      props: [
+        { type: "desk", x: 40, y: 72, solid: true }, { type: "sign", x: 150, y: 78, solid: true },
+        { type: "vend", x: 440, y: 64, color: "green", solid: true }, { type: "towelrack", x: 440, y: 150, solid: true },
+        { type: "bench", x: 64, y: 262, solid: true }, { type: "bench", x: 300, y: 262, solid: true },
+        { type: "plant", x: 16, y: 120, solid: true }, { type: "plant", x: 250, y: 262, solid: true },
+        { type: "table", x: 150, y: 196, solid: true }, { type: "cooler", x: 16, y: 206, solid: true },
+        { type: "lantern", x: 40, y: 42 }, { type: "lantern", x: 240, y: 42 }, { type: "lantern", x: 430, y: 42 },
+        { type: "mat", x: 240, y: 284 },
+      ] },
+    { id: "indoor", name: "室内温泉", short: "室内", ground: "tile", entrance: { x: 240, y: 284 },
+      baths: [
+        { id: "b1", kind: "wood", x: 36, y: 92, w: 150, h: 96, temp: "热", n: 4 },
+        { id: "b2", kind: "wood", x: 294, y: 92, w: 150, h: 96, temp: "温", n: 4 },
+        { id: "b3", kind: "wood", x: 140, y: 198, w: 200, h: 76, temp: "凉", n: 3 },
+      ],
+      props: [
+        { type: "towelrack", x: 10, y: 66, solid: true }, { type: "towelrack", x: 452, y: 206, solid: true },
+        { type: "vend", x: 452, y: 66, color: "blue", solid: true }, { type: "vend", x: 10, y: 206, color: "green", solid: true },
+        { type: "bench", x: 200, y: 262, solid: true }, { type: "plant", x: 220, y: 262, solid: true },
+        { type: "plant", x: 452, y: 120, solid: true }, { type: "cooler", x: 400, y: 262, solid: true },
+        { type: "lantern", x: 90, y: 42 }, { type: "lantern", x: 240, y: 42 }, { type: "lantern", x: 390, y: 42 },
+        { type: "mat", x: 240, y: 284 },
+      ] },
+    { id: "garden", name: "露天石泉", short: "石泉", ground: "stone", entrance: { x: 240, y: 286 },
+      baths: [
+        { id: "b4", kind: "stone", cx: 128, cy: 150, rx: 66, ry: 54, temp: "温", n: 3 },
+        { id: "b5", kind: "stone", cx: 352, cy: 150, rx: 58, ry: 48, temp: "热", n: 3 },
+        { id: "b6", kind: "stone", cx: 240, cy: 244, rx: 50, ry: 38, temp: "冷", n: 2 },
+      ],
+      props: [
+        { type: "bamboo", x: 16, y: 70, solid: true }, { type: "bamboo", x: 452, y: 180, solid: true },
+        { type: "rock", x: 70, y: 250, solid: true }, { type: "rock", x: 430, y: 90, solid: true },
+        { type: "stonelantern", x: 240, y: 120, solid: true }, { type: "bench", x: 60, y: 262, solid: true },
+        { type: "plant", x: 430, y: 262, solid: true }, { type: "tree", x: 16, y: 250, solid: true },
+        { type: "lantern", x: 120, y: 42 }, { type: "lantern", x: 300, y: 42 }, { type: "lantern", x: 430, y: 42 },
+        { type: "stonepath", x: 206, y: 262 }, { type: "mat", x: 240, y: 286 },
+      ] },
+    { id: "bigred", name: "大池·红汤", short: "大池", ground: "grass", entrance: { x: 240, y: 286 },
+      baths: [
+        { id: "b7", kind: "big", x: 32, y: 92, w: 250, h: 104, temp: "温", n: 5 },
+        { id: "b8", kind: "red", x: 300, y: 150, w: 150, h: 96, temp: "热", n: 4 },
+      ],
+      props: [
+        { type: "bench", x: 300, y: 262, solid: true }, { type: "bench", x: 60, y: 262, solid: true },
+        { type: "plant", x: 300, y: 120, solid: true }, { type: "rock", x: 16, y: 90, solid: true },
+        { type: "tree", x: 452, y: 262, solid: true }, { type: "stonelantern", x: 452, y: 120, solid: true },
+        { type: "table", x: 150, y: 262, solid: true }, { type: "bucket", x: 290, y: 250, solid: false },
+        { type: "lantern", x: 90, y: 42 }, { type: "lantern", x: 240, y: 42 }, { type: "lantern", x: 390, y: 42 },
+        { type: "mat", x: 240, y: 286 },
+      ] },
+    { id: "snack", name: "小吃·售货", short: "小吃", ground: "tile", entrance: { x: 240, y: 286 },
+      baths: [ { id: "b9", kind: "wood", x: 290, y: 170, w: 160, h: 96, temp: "温", n: 3 } ],
+      props: [
+        { type: "vend", x: 60, y: 64, color: "green", solid: true }, { type: "vend", x: 96, y: 64, color: "red", solid: true },
+        { type: "vend", x: 132, y: 64, color: "blue", solid: true }, { type: "snack", x: 200, y: 60, solid: true },
+        { type: "towelrack", x: 300, y: 66, solid: true }, { type: "bench", x: 60, y: 262, solid: true },
+        { type: "bench", x: 360, y: 262, solid: true }, { type: "plant", x: 16, y: 150, solid: true },
+        { type: "plant", x: 452, y: 262, solid: true }, { type: "bin", x: 240, y: 262, solid: true },
+        { type: "table", x: 150, y: 262, solid: true }, { type: "cooler", x: 452, y: 200, solid: true },
+        { type: "lantern", x: 90, y: 42 }, { type: "lantern", x: 300, y: 42 }, { type: "lantern", x: 430, y: 42 },
+        { type: "mat", x: 240, y: 286 },
+      ] },
+  ];
+
+  /* ---------------- 道具定义 ----------------
+   * type: vend/snack/towelrack/bench/lantern/plant/rock/bamboo/desk/mat/sign
+   * solid=true 时占用地面（不可走/不可建）。*/
+  const PROPS = [
+    // —— 入口·前台 ——
+    { type: "desk",     x: 40,  y: 86,  solid: true },
+    { type: "sign",     x: 150, y: 92,  solid: true },
+    { type: "lantern",  x: 30,  y: 64 },
+    { type: "lantern",  x: 250, y: 64 },
+    { type: "mat",      x: 150, y: 452 },           // 入口门垫（可走）
+    { type: "bench",    x: 52,  y: 470, solid: true },
+    { type: "plant",    x: 246, y: 452, solid: true },
+    { type: "plant",    x: 18,  y: 200, solid: true },
+    { type: "towelrack",x: 250, y: 300, solid: true },
+    { type: "tree",     x: 244, y: 168, solid: true },
+    { type: "table",    x: 118, y: 300, solid: true },
+    { type: "cooler",   x: 22,  y: 300, solid: true },
+    { type: "plant",    x: 200, y: 250, solid: true },
+    { type: "plant",    x: 60,  y: 380, solid: true },
+
+    // —— 室内温泉 ——
+    { type: "towelrack",x: 300, y: 92,  solid: true },
+    { type: "towelrack",x: 560, y: 300, solid: true },
+    { type: "vend",     x: 584, y: 92,  color: "green", solid: true },
+    { type: "vend",     x: 300, y: 452, color: "blue",  solid: true },
+    { type: "lantern",  x: 356, y: 64 },
+    { type: "lantern",  x: 470, y: 64 },
+    { type: "lantern",  x: 590, y: 64 },
+    { type: "bench",    x: 470, y: 470, solid: true },
+    { type: "plant",    x: 300, y: 250, solid: true },
+    { type: "plant",    x: 590, y: 452, solid: true },
+    { type: "bucket",   x: 432, y: 300, solid: false },
+    { type: "cooler",   x: 560, y: 470, solid: true },
+    { type: "table",    x: 334, y: 470, solid: true },
+    { type: "plant",    x: 428, y: 256, solid: true },
+    { type: "tree",     x: 300, y: 384, solid: true },
+
+    // —— 露天石泉 ——
+    { type: "bamboo",   x: 624, y: 96,  solid: true },
+    { type: "bamboo",   x: 884, y: 300, solid: true },
+    { type: "rock",     x: 640, y: 420, solid: true },
+    { type: "rock",     x: 880, y: 120, solid: true },
+    { type: "rock",     x: 760, y: 470, solid: true },
+    { type: "lantern",  x: 660, y: 64 },
+    { type: "lantern",  x: 800, y: 64 },
+    { type: "lantern",  x: 890, y: 64 },
+    { type: "plant",    x: 640, y: 200, solid: true },
+    { type: "bench",    x: 700, y: 470, solid: true },
+    { type: "stonepath",x: 612, y: 360 },
+    { type: "stonelantern", x: 786, y: 332, solid: true },
+    { type: "stonelantern", x: 640, y: 330, solid: true },
+    { type: "tree",     x: 624, y: 462, solid: true },
+    { type: "rock",     x: 700, y: 122, solid: true },
+    { type: "plant",    x: 858, y: 478, solid: true },
+    { type: "bamboo",   x: 900, y: 90,  solid: true },
+
+    // —— 大池·红汤 ——
+    { type: "bench",    x: 930, y: 300, solid: true },
+    { type: "bench",    x: 1140,y: 300, solid: true },
+    { type: "bench",    x: 1000,y: 490, solid: true },
+    { type: "lantern",  x: 960, y: 64 },
+    { type: "lantern",  x: 1060,y: 64 },
+    { type: "lantern",  x: 1150,y: 64 },
+    { type: "plant",    x: 930, y: 470, solid: true },
+    { type: "plant",    x: 1150,y: 470, solid: true },
+    { type: "rock",     x: 940, y: 120, solid: true },
+    { type: "bucket",   x: 1160,y: 420, solid: false },
+    { type: "table",    x: 1080,y: 490, solid: true },
+    { type: "stonelantern", x: 912, y: 300, solid: true },
+    { type: "tree",     x: 1050,y: 300, solid: true },
+    { type: "plant",    x: 1050,y: 120, solid: true },
+
+    // —— 小吃·售货 ——
+    { type: "vend",     x: 1200,y: 92,  color: "green", solid: true },
+    { type: "vend",     x: 1236,y: 92,  color: "red",   solid: true },
+    { type: "vend",     x: 1272,y: 92,  color: "blue",  solid: true },
+    { type: "snack",    x: 1340,y: 88,  solid: true },
+    { type: "towelrack",x: 1440,y: 92,  solid: true },
+    { type: "bench",    x: 1200,y: 470, solid: true },
+    { type: "bench",    x: 1380,y: 470, solid: true },
+    { type: "plant",    x: 1200,y: 250, solid: true },
+    { type: "plant",    x: 1456,y: 250, solid: true },
+    { type: "plant",    x: 1300,y: 480, solid: true },
+    { type: "lantern",  x: 1320,y: 64 },
+    { type: "lantern",  x: 1430,y: 64 },
+    { type: "bin",      x: 1320,y: 300, solid: true },
+    { type: "table",    x: 1260,y: 470, solid: true },
+    { type: "cooler",   x: 1456,y: 438, solid: true },
+    { type: "tree",     x: 1380,y: 250, solid: true },
+    { type: "plant",    x: 1240,y: 250, solid: true },
+    { type: "vend",     x: 1308,y: 92,  color: "green", solid: true },
+    { type: "bench",    x: 1450,y: 340, solid: true },
+    { type: "bench",    x: 1332,y: 400, solid: true },
+    { type: "plant",    x: 1282,y: 400, solid: true },
+  ];
+
+  const ENTRANCE = { x: 170, y: 470 };
+
+  /* ---------------- 离屏层 ---------------- */
+  let _ground = null, _props = null, _back = null;
+  let _cols = 0, _rows = 0, _walk = null, _build = null;
+  let _built = false;
+
+  function newCanvas(w, h) {
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    const x = c.getContext("2d");
+    x.imageSmoothingEnabled = false;
+    return c;
+  }
+
+  /* ================= 像素绘制小工具 ================= */
+  function R(ctx, x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x | 0, y | 0, w | 0, h | 0); }
+  // 带墨线描边的实心矩形
+  function BR(ctx, x, y, w, h, fill) {
+    R(ctx, x - 1, y - 1, w + 2, h + 2, P.ink);
+    R(ctx, x, y, w, h, fill);
+  }
+  // 填充像素椭圆（按行扫描，整数宽度 → 锐利）
+  function ell(ctx, cx, cy, rx, ry, c) {
+    ctx.fillStyle = c;
+    for (let yy = -ry; yy <= ry; yy++) {
+      const t = yy / ry;
+      const xe = Math.round(rx * Math.sqrt(Math.max(0, 1 - t * t)));
+      ctx.fillRect((cx - xe) | 0, (cy + yy) | 0, xe * 2 + 1, 1);
+    }
+  }
+  // 带描边的椭圆
+  function ellO(ctx, cx, cy, rx, ry, fill) { ell(ctx, cx, cy, rx + 1, ry + 1, P.ink); ell(ctx, cx, cy, rx, ry, fill); }
+  function shade(ctx, x, y, w, h, a) { ctx.fillStyle = rgba(P.ink, a); ctx.fillRect(x, y, w, h); }
+  function lite(ctx, x, y, w, h, a) { ctx.fillStyle = rgba(P.white, a); ctx.fillRect(x, y, w, h); }
+
+  /* ================= 地面 ================= */
+  function drawSky(ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, SKY_H + 6);
+    g.addColorStop(0, P.skyTop);
+    g.addColorStop(1, P.skyBot);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, WORLD.w, SKY_H + 6);
+    // 几朵像素云
+    ctx.fillStyle = rgba(P.white, 0.8);
+    const clouds = [[120, 10], [520, 6], [900, 12], [1300, 8]];
+    for (const [cx, cy] of clouds) {
+      ctx.fillRect(cx, cy, 26, 5); ctx.fillRect(cx + 6, cy - 4, 16, 5); ctx.fillRect(cx + 14, cy + 4, 20, 4);
+    }
+  }
+
+  // 后墙：室内=木板墙+窗+石墙点缀；室外=石墙+绿篱
+  function drawWall(ctx, z) {
+    const x0 = z.x0, w = z.x1 - z.x0, y0 = SKY_H, h = WALL_H - SKY_H;
+    const indoor = (z.ground === "wood" || z.ground === "tile");
+    if (indoor) {
+      R(ctx, x0, y0, w, h, P.woodMid);
+      // 竖向板缝
+      ctx.fillStyle = P.woodShadow;
+      for (let x = x0 + 14; x < z.x1; x += 28) ctx.fillRect(x, y0, 2, h);
+      lite(ctx, x0, y0, w, 2, 0.25);
+      // 窗户
+      for (let x = x0 + 40; x < z.x1 - 40; x += 96) {
+        BR(ctx, x, y0 + 8, 30, 20, P.woodDk);
+        R(ctx, x + 2, y0 + 10, 26, 16, P.vendingGlass);
+        lite(ctx, x + 3, y0 + 11, 12, 6, 0.5);
+        R(ctx, x + 15, y0 + 10, 2, 16, P.woodDk);
+        R(ctx, x + 2, y0 + 17, 26, 2, P.woodDk);
+      }
+      // 石墙点缀段
+      const sx = x0 + w * 0.5 - 26;
+      R(ctx, sx, y0 + 6, 52, h - 12, P.stone);
+      ctx.fillStyle = P.stoneDk;
+      for (let yy = y0 + 8; yy < y0 + h - 6; yy += 9)
+        for (let xx = sx + ((yy & 1) ? 0 : 8); xx < sx + 50; xx += 16) ctx.fillRect(xx, yy, 14, 2);
+    } else {
+      // 石墙 + 顶部绿篱
+      R(ctx, x0, y0 + 10, w, h - 10, P.stone);
+      ctx.fillStyle = P.stoneDk;
+      for (let yy = y0 + 14; yy < y0 + h; yy += 10)
+        for (let xx = x0 + ((yy & 1) ? 4 : 14); xx < z.x1; xx += 22) { ctx.fillRect(xx, yy, 18, 2); }
+      // 绿篱
+      R(ctx, x0, y0, w, 12, P.leafDk);
+      for (let x = x0; x < z.x1; x += 7) { ell(ctx, x + 3, y0 + 4, 5, 6, P.leaf); }
+      R(ctx, x0, y0 + 11, w, 2, P.stoneShadow);
+    }
+    // 墙脚阴影
+    shade(ctx, x0, WALL_H - 3, w, 3, 0.18);
+  }
+
+  function drawWoodFloor(ctx, z) {
+    const y0 = WALL_H, x0 = z.x0, x1 = z.x1;
+    R(ctx, x0, y0, x1 - x0, WORLD.h - y0, P.wood);
+    const rng = U.rng(1000 + x0);
+    for (let y = y0; y < WORLD.h; y += 16) {
+      // 横向木板，板缝
+      R(ctx, x0, y, x1 - x0, 15, (rng() < 0.5) ? P.wood : P.woodLt);
+      R(ctx, x0, y + 15, x1 - x0, 1, P.woodDk);
+      // 竖向错位接缝
+      ctx.fillStyle = P.woodMid;
+      const off = ((y / 16) & 1) ? 24 : 0;
+      for (let x = x0 + off; x < x1; x += 48) ctx.fillRect(x, y, 1, 15);
+      lite(ctx, x0, y + 1, x1 - x0, 1, 0.12);
+    }
+  }
+
+  function drawTileFloor(ctx, z) {
+    const y0 = WALL_H, x0 = z.x0, x1 = z.x1;
+    R(ctx, x0, y0, x1 - x0, WORLD.h - y0, P.tileLt);
+    const rng = U.rng(2000 + x0);
+    for (let y = y0; y < WORLD.h; y += TILE) {
+      for (let x = x0; x < x1; x += TILE) {
+        if (rng() < 0.22) R(ctx, x + 1, y + 1, TILE - 2, TILE - 2, P.tile);
+        lite(ctx, x + 1, y + 1, TILE - 3, 1, 0.4);
+      }
+    }
+    // 网格线
+    ctx.fillStyle = P.tileLine;
+    for (let y = y0; y <= WORLD.h; y += TILE) ctx.fillRect(x0, y, x1 - x0, 1);
+    for (let x = x0; x <= x1; x += TILE) ctx.fillRect(x, y0, 1, WORLD.h - y0);
+  }
+
+  function drawStoneFloor(ctx, z) {
+    const y0 = WALL_H, x0 = z.x0, x1 = z.x1;
+    R(ctx, x0, y0, x1 - x0, WORLD.h - y0, P.stoneMid);
+    const rng = U.rng(3000 + x0);
+    // 青苔斑驳（稀）
+    for (let i = 0; i < (x1 - x0); i++) {
+      const x = x0 + ((rng() * (x1 - x0)) | 0), y = y0 + ((rng() * (WORLD.h - y0)) | 0);
+      R(ctx, x, y, 3, 2, rng() < 0.5 ? P.leafDk : P.stoneDk);
+    }
+    // 鹅卵石（小而密、有变化，呼应参考文件5）
+    for (let y = y0 + 6; y < WORLD.h; y += 14) {
+      const off = ((y / 14) & 1) ? 10 : 0;
+      for (let x = x0 + off; x < x1; x += 20) {
+        const jx = x + ((rng() * 5) | 0), jy = y + ((rng() * 4) | 0);
+        const rw = 6 + ((rng() * 4) | 0), rh = 5 + ((rng() * 3) | 0);
+        ell(ctx, jx, jy, rw, rh, P.stoneShadow);
+        ell(ctx, jx, jy - 1, rw - 1, rh - 1, (rng() < 0.55) ? P.stone : P.pebble);
+        lite(ctx, jx - rw + 3, jy - rh + 1, Math.max(2, rw - 2), 1, 0.5);
+      }
+    }
+  }
+
+  function drawGrassFloor(ctx, z) {
+    const y0 = WALL_H, x0 = z.x0, x1 = z.x1;
+    R(ctx, x0, y0, x1 - x0, WORLD.h - y0, P.leaf);
+    const rng = U.rng(4000 + x0);
+    // 亮暗草丛斑驳
+    for (let i = 0; i < (x1 - x0) * 2; i++) {
+      const x = x0 + ((rng() * (x1 - x0)) | 0), y = y0 + ((rng() * (WORLD.h - y0)) | 0);
+      R(ctx, x, y, 2, 2, rng() < 0.5 ? P.leafDk : P.bamboo);
+    }
+    for (let i = 0; i < 16; i++) {
+      const x = x0 + ((rng() * (x1 - x0 - 24)) | 0), y = y0 + ((rng() * (WORLD.h - y0 - 16)) | 0);
+      lite(ctx, x, y, 22, 12, 0.1);
+    }
+    // 小花点缀
+    for (let i = 0; i < 26; i++) {
+      const x = x0 + 8 + ((rng() * (x1 - x0 - 16)) | 0), y = y0 + 12 + ((rng() * (WORLD.h - y0 - 24)) | 0);
+      R(ctx, x, y, 1, 1, rng() < 0.5 ? P.white : P.heart);
+    }
+    // 白色碎石小径
+    drawPebblePath(ctx, x0, y0 + 118, x1 - x0);
+    drawPebblePath(ctx, x0, y0 + 300, x1 - x0);
+  }
+
+  function drawPebblePath(ctx, x0, y, w) {
+    const rng = U.rng(700 + y);
+    for (let x = x0 + 4; x < x0 + w; x += 13) {
+      const jy = y + ((rng() * 8) | 0) - 4;
+      ell(ctx, x, jy, 6, 5, P.stoneLt);
+      ctx.fillStyle = P.stone; ctx.fillRect(x - 5, jy + 3, 11, 1);
+    }
+  }
+
+  // 池底石台：让室外方池坐在碎石床上（呼应参考文件4）
+  function drawStoneApron(ctx, b) {
+    const m = 11, x0 = b.x - m, y0 = b.y - m, w = b.w + m * 2, h = b.h + m * 2;
+    R(ctx, x0, y0, w, h, P.stoneMid);
+    const rng = U.rng((b.x | 0) + 555);
+    for (let y = y0 + 4; y < y0 + h; y += 13) {
+      const off = ((y / 13) & 1) ? 9 : 0;
+      for (let x = x0 + off; x < x0 + w; x += 18) {
+        ell(ctx, x, y, 6, 5, P.stoneShadow);
+        ell(ctx, x, y - 1, 5, 4, (rng() < 0.5) ? P.stone : P.pebble);
+      }
+    }
+    // 内缘描边
+    ctx.fillStyle = P.stoneShadow;
+    ctx.fillRect(b.x - 2, b.y - 2, b.w + 4, 2); ctx.fillRect(b.x - 2, b.y + b.h, b.w + 4, 2);
+    ctx.fillRect(b.x - 2, b.y - 2, 2, b.h + 4); ctx.fillRect(b.x + b.w, b.y - 2, 2, b.h + 4);
+  }
+
+  // 绘制一个房间的地面（天空 + 后墙 + 对应材质地板 + 室外方池碎石台）
+  function drawRoomGround(ctx, ground, baths) {
+    drawSky(ctx);
+    const z = { x0: 0, x1: WORLD.w, ground: ground };
+    drawWall(ctx, z);
+    if (ground === "wood") drawWoodFloor(ctx, z);
+    else if (ground === "tile") drawTileFloor(ctx, z);
+    else if (ground === "stone") drawStoneFloor(ctx, z);
+    else if (ground === "grass") drawGrassFloor(ctx, z);
+    for (const b of baths) if (b.kind === "big" || b.kind === "red") drawStoneApron(ctx, b);
+  }
+
+  /* ================= 道具 ================= */
+  function propShadow(ctx, x, y, w) { ctx.fillStyle = rgba(P.ink, 0.16); ctx.fillRect(x - 2, y, w + 4, 3); }
+
+  function drawVend(ctx, x, y, color) {
+    const col = color === "red" ? P.vendRed : color === "blue" ? P.vendBlue : P.vendGreen;
+    const colD = color === "green" ? P.vendGreenDk : null;
+    const W = 30, H = 46;
+    propShadow(ctx, x, y + H, W);
+    // 机身
+    BR(ctx, x, y + 4, W, H - 4, col);
+    if (colD) { R(ctx, x + W - 5, y + 5, 4, H - 6, colD); } else { shade(ctx, x + W - 5, y + 5, 4, H - 6, 0.28); }
+    lite(ctx, x + 1, y + 5, 2, H - 8, 0.3);
+    // 顶招牌
+    BR(ctx, x, y, W, 8, P.vendCream);
+    R(ctx, x + 3, y + 2, W - 6, 4, col); lite(ctx, x + 3, y + 2, W - 6, 1, 0.5);
+    // 玻璃货窗
+    BR(ctx, x + 4, y + 12, W - 9, 18, P.vendingGlass);
+    lite(ctx, x + 5, y + 13, 6, 16, 0.4);
+    // 货品（三排小瓶罐）
+    const items = [P.coin, P.collarRed, P.vendBlue, P.leaf, P.white, P.waterRedLt];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+      const ix = x + 7 + c * 4, iy = y + 14 + r * 6;
+      R(ctx, ix, iy, 3, 5, items[(r * 4 + c) % items.length]);
+      R(ctx, ix, iy, 3, 1, P.white);
+    }
+    // 下部取货口 + 投币
+    R(ctx, x + 4, y + 32, W - 9, 11, colD || col); shade(ctx, x + 4, y + 32, W - 9, 11, 0.2);
+    BR(ctx, x + 7, y + 35, 9, 6, P.inkSoft);
+    R(ctx, x + 19, y + 35, 4, 4, P.coin); R(ctx, x + 19, y + 35, 4, 1, P.white);
+  }
+
+  function drawSnack(ctx, x, y) {
+    const W = 64, H = 50;
+    propShadow(ctx, x, y + H, W);
+    // 立柱
+    R(ctx, x + 4, y + 14, 3, H - 14, P.woodDk);
+    R(ctx, x + W - 7, y + 14, 3, H - 14, P.woodDk);
+    // 柜台
+    BR(ctx, x + 2, y + 30, W - 4, H - 32, P.wood);
+    R(ctx, x + 3, y + 31, W - 6, 3, P.woodLt);
+    for (let xx = x + 8; xx < x + W - 6; xx += 10) { ctx.fillStyle = P.woodMid; ctx.fillRect(xx, y + 36, 1, H - 40); }
+    // 台上食物
+    R(ctx, x + 10, y + 26, 8, 5, P.collarRed); R(ctx, x + 10, y + 25, 8, 1, P.white);
+    R(ctx, x + 24, y + 25, 6, 6, P.coin); R(ctx, x + 25, y + 24, 4, 2, P.white);
+    ellO(ctx, x + 46, y + 28, 5, 4, P.vendGreen);
+    // 招牌
+    BR(ctx, x + W / 2 - 9, y + 16, 18, 12, P.uiPanel);
+    R(ctx, x + W / 2 - 7, y + 19, 14, 2, P.collarRed); R(ctx, x + W / 2 - 7, y + 23, 10, 2, P.uiBrown);
+    // 遮阳棚（红白条 + 波浪下沿）
+    BR(ctx, x, y + 2, W, 12, P.white);
+    for (let xx = x; xx < x + W; xx += 8) R(ctx, xx, y + 2, 4, 12, P.collarRed);
+    R(ctx, x, y + 2, W, 2, P.collarRed);
+    for (let xx = x + 2; xx < x + W; xx += 8) { R(ctx, xx, y + 14, 4, 2, P.white); R(ctx, xx + 4, y + 14, 4, 2, P.collarRed); }
+  }
+
+  function drawTowelRack(ctx, x, y) {
+    const W = 34, H = 42;
+    propShadow(ctx, x, y + H, W);
+    // 木架
+    R(ctx, x + 2, y, 3, H, P.woodDk);
+    R(ctx, x + W - 5, y, 3, H, P.woodDk);
+    R(ctx, x + 2, y, W - 4, 3, P.woodMid);
+    // 叠放的毛巾（白 / 米 / 浅蓝）
+    const cols = [P.white, P.vendCream, P.tileLt, P.white, P.snowSh];
+    for (let i = 0; i < 5; i++) {
+      const ty = y + 5 + i * 7;
+      BR(ctx, x + 6, ty, W - 12, 6, cols[i]);
+      lite(ctx, x + 7, ty + 1, W - 14, 1, 0.6);
+      R(ctx, x + 6, ty + 5, W - 12, 1, P.inkSoft);
+    }
+  }
+
+  function drawBench(ctx, x, y) {
+    const W = 48, H = 22;
+    propShadow(ctx, x, y + H - 4, W);
+    // 腿
+    R(ctx, x + 4, y + 12, 3, 8, P.woodShadow);
+    R(ctx, x + W - 7, y + 12, 3, 8, P.woodShadow);
+    // 靠背
+    BR(ctx, x + 2, y, W - 4, 6, P.woodMid);
+    R(ctx, x + 3, y + 1, W - 6, 1, P.woodLt);
+    // 坐面（板条）
+    BR(ctx, x, y + 8, W, 10, P.wood);
+    R(ctx, x + 1, y + 9, W - 2, 2, P.woodLt);
+    ctx.fillStyle = P.woodDk;
+    for (let xx = x + 6; xx < x + W - 2; xx += 8) ctx.fillRect(xx, y + 9, 1, 8);
+  }
+
+  function drawLantern(ctx, x, y) {
+    // y = 墙顶挂点；灯笼垂到地面区
+    const top = SKY_H - 2, ly = WALL_H + 6;
+    R(ctx, x, top, 1, ly - top, P.rope);           // 吊绳
+    // 灯笼体
+    ellO(ctx, x, ly + 8, 8, 9, P.lantern);
+    R(ctx, x - 8, ly + 2, 16, 2, P.lanternDk);
+    R(ctx, x - 8, ly + 12, 16, 2, P.lanternDk);
+    ctx.fillStyle = P.lanternDk; ctx.fillRect(x - 1, ly, 2, 17); // 中肋
+    lite(ctx, x - 5, ly + 3, 3, 5, 0.6);
+    R(ctx, x - 1, ly + 17, 2, 3, P.collarRed);      // 穗
+  }
+
+  function drawPlant(ctx, x, y) {
+    const W = 22, H = 30;
+    propShadow(ctx, x, y + H, W);
+    // 叶
+    ell(ctx, x + 11, y + 8, 9, 9, P.leafDk);
+    ell(ctx, x + 8, y + 7, 6, 7, P.leaf);
+    ell(ctx, x + 14, y + 6, 6, 7, P.leaf);
+    ell(ctx, x + 11, y + 4, 5, 6, P.leaf);
+    R(ctx, x + 10, y + 10, 2, 8, P.leafDk);
+    // 盆
+    BR(ctx, x + 4, y + 16, 14, 13, P.wood);
+    R(ctx, x + 5, y + 17, 12, 2, P.woodLt);
+    R(ctx, x + 3, y + 16, 16, 3, P.woodMid);
+    R(ctx, x + 5, y + 18, 12, 2, P.inkSoft);
+  }
+
+  function drawRock(ctx, x, y) {
+    const W = 26, H = 18;
+    propShadow(ctx, x, y + H - 2, W);
+    ell(ctx, x + 13, y + 11, 12, 8, P.stoneShadow);
+    ell(ctx, x + 13, y + 9, 12, 8, P.stoneMid);
+    ell(ctx, x + 10, y + 7, 8, 5, P.stone);
+    lite(ctx, x + 5, y + 4, 9, 1, 0.4);
+    // 青苔
+    ell(ctx, x + 18, y + 6, 4, 3, P.leafDk);
+    ell(ctx, x + 17, y + 5, 3, 2, P.leaf);
+  }
+
+  function drawBamboo(ctx, x, y) {
+    const W = 30, H = 52;
+    propShadow(ctx, x, y + H, W);
+    const stalks = [x + 6, x + 14, x + 22];
+    for (let i = 0; i < stalks.length; i++) {
+      const sx = stalks[i], sway = i - 1;
+      R(ctx, sx, y + 8, 4, H - 8, P.bamboo);
+      ctx.fillStyle = P.bambooDk;
+      for (let yy = y + 12; yy < y + H; yy += 8) ctx.fillRect(sx, yy, 4, 1);
+      lite(ctx, sx, y + 8, 1, H - 8, 0.3);
+      // 叶簇
+      for (let k = 0; k < 4; k++) {
+        const a = -0.8 + k * 0.5 + sway * 0.1;
+        const lx = sx + 2 + Math.round(Math.cos(a) * 12), ly = y + 6 + Math.round(Math.sin(a) * 6) + k * 2;
+        ell(ctx, lx, ly, 6, 2, k % 2 ? P.leaf : P.leafDk);
+      }
+    }
+  }
+
+  function drawDesk(ctx, x, y) {
+    const W = 92, H = 46;
+    propShadow(ctx, x, y + H, W);
+    // 台面
+    BR(ctx, x, y + 8, W, 12, P.woodLt);
+    R(ctx, x + 1, y + 9, W - 2, 2, P.white); lite(ctx, x + 1, y + 9, W - 2, 1, 0.5);
+    // 正面板
+    BR(ctx, x + 2, y + 20, W - 4, H - 22, P.wood);
+    R(ctx, x + 3, y + 21, W - 6, 2, P.woodMid);
+    ctx.fillStyle = P.woodDk;
+    for (let xx = x + 14; xx < x + W - 6; xx += 22) ctx.fillRect(xx, y + 24, 2, H - 30);
+    // 小铃铛
+    ellO(ctx, x + 16, y + 8, 5, 5, P.coin);
+    R(ctx, x + 15, y + 3, 3, 3, P.coinDk); R(ctx, x + 14, y + 12, 5, 1, P.coinDk);
+    lite(ctx, x + 13, y + 5, 2, 2, 0.7);
+    // 小挂牌「湯」
+    BR(ctx, x + 56, y + 0, 22, 14, P.uiPanel);
+    R(ctx, x + 59, y + 3, 16, 2, P.collarRed);
+    R(ctx, x + 59, y + 7, 12, 2, P.uiBrown); R(ctx, x + 59, y + 10, 14, 1, P.uiBrown);
+  }
+
+  function drawMat(ctx, x, y) {
+    const W = 44, H = 28;
+    // 门垫（可走）：圆角地毯 + 爪印
+    ellO(ctx, x + W / 2, y + H / 2, W / 2, H / 2, P.collarRed);
+    ell(ctx, x + W / 2, y + H / 2, W / 2 - 3, H / 2 - 3, P.uiPanel);
+    // 爪印
+    const cx = x + W / 2, cy = y + H / 2;
+    ell(ctx, cx, cy + 2, 5, 4, P.collarRed);
+    ell(ctx, cx - 6, cy - 4, 2, 2, P.collarRed); ell(ctx, cx - 2, cy - 6, 2, 2, P.collarRed);
+    ell(ctx, cx + 2, cy - 6, 2, 2, P.collarRed); ell(ctx, cx + 6, cy - 4, 2, 2, P.collarRed);
+  }
+
+  function drawSign(ctx, x, y) {
+    const W = 26, H = 34;
+    propShadow(ctx, x, y + H, W);
+    R(ctx, x + 4, y + 10, 2, H - 10, P.woodDk);
+    R(ctx, x + W - 6, y + 10, 2, H - 10, P.woodDk);
+    BR(ctx, x, y, W, 22, P.uiPanel);
+    R(ctx, x + 2, y + 2, W - 4, 3, P.collarRed);
+    ctx.fillStyle = P.uiBrown;
+    ctx.fillRect(x + 5, y + 8, W - 10, 2); ctx.fillRect(x + 5, y + 12, W - 12, 2); ctx.fillRect(x + 5, y + 16, W - 8, 2);
+  }
+
+  function drawBucket(ctx, x, y) {
+    const W = 16, H = 16;
+    propShadow(ctx, x, y + H, W);
+    BR(ctx, x + 2, y + 4, 12, 11, P.woodMid);
+    R(ctx, x + 1, y + 3, 14, 3, P.woodDk);
+    R(ctx, x + 3, y + 4, 10, 1, P.waterInLt);
+    ctx.fillStyle = P.inkSoft; ctx.fillRect(x + 3, y + 1, 10, 1); // 提手
+    ctx.fillRect(x + 3, y + 1, 1, 3); ctx.fillRect(x + 12, y + 1, 1, 3);
+  }
+
+  function drawStonePath(ctx, x, y) {
+    // 石板小径（可走、点缀），铺在石泉区
+    const rng = U.rng(99);
+    for (let i = 0; i < 7; i++) {
+      const sx = x + 20 + i * 40, sy = y + ((rng() * 30) | 0);
+      ell(ctx, sx, sy, 12, 9, P.stoneShadow);
+      ell(ctx, sx, sy - 1, 11, 8, P.pebble);
+      lite(ctx, sx - 8, sy - 6, 8, 1, 0.5);
+    }
+  }
+
+  // 石灯笼（露天庭院）
+  function drawStoneLantern(ctx, x, y) {
+    const W = 20, H = 46;
+    propShadow(ctx, x, y + H, W);
+    R(ctx, x + 7, y + 24, 6, H - 24, P.stoneMid);           // 柱
+    BR(ctx, x + 3, y + 16, 14, 10, P.stone);                // 基座
+    BR(ctx, x + 2, y + 4, 16, 12, P.stoneLt);               // 灯箱
+    R(ctx, x + 6, y + 7, 8, 6, P.lantern);                  // 灯火
+    lite(ctx, x + 6, y + 7, 3, 2, 0.7);
+    R(ctx, x, y, 20, 4, P.stoneDk); R(ctx, x + 2, y - 3, 16, 3, P.stoneMid); // 檐
+  }
+
+  // 盆栽小树
+  function drawTree(ctx, x, y) {
+    const W = 28, H = 50;
+    propShadow(ctx, x, y + H, W);
+    R(ctx, x + 12, y + 22, 4, 20, P.woodDk);                // 干
+    ell(ctx, x + 14, y + 14, 12, 12, P.leafDk);
+    ell(ctx, x + 9, y + 12, 8, 9, P.leaf);
+    ell(ctx, x + 19, y + 11, 8, 9, P.leaf);
+    ell(ctx, x + 14, y + 6, 9, 9, P.leaf);
+    lite(ctx, x + 8, y + 6, 5, 2, 0.3);
+    BR(ctx, x + 6, y + 40, 16, 10, P.wood); R(ctx, x + 5, y + 39, 18, 3, P.woodMid);
+  }
+
+  // 矮桌 + 两凳
+  function drawTable(ctx, x, y) {
+    const W = 46, H = 26;
+    propShadow(ctx, x, y + H, W);
+    ellO(ctx, x + 6, y + 21, 6, 4, P.woodMid);
+    ellO(ctx, x + W - 6, y + 21, 6, 4, P.woodMid);
+    BR(ctx, x + 6, y + 4, W - 12, 14, P.wood);
+    R(ctx, x + 7, y + 5, W - 14, 2, P.woodLt);
+    R(ctx, x + 10, y + 18, 3, 6, P.woodShadow); R(ctx, x + W - 13, y + 18, 3, 6, P.woodShadow);
+    R(ctx, x + W / 2 - 2, y + 1, 4, 3, P.vendBlue); R(ctx, x + W / 2 - 2, y, 4, 1, P.white); // 茶杯
+  }
+
+  // 饮水机
+  function drawCooler(ctx, x, y) {
+    const W = 18, H = 42;
+    propShadow(ctx, x, y + H, W);
+    BR(ctx, x + 2, y + 12, 14, H - 12, P.white);
+    R(ctx, x + 3, y + 13, 12, 3, P.tileLt);
+    ellO(ctx, x + 9, y + 8, 7, 8, P.waterInLt);             // 水桶
+    lite(ctx, x + 6, y + 3, 3, 3, 0.6);
+    R(ctx, x + 5, y + 16, 4, 4, P.vendBlue); R(ctx, x + 10, y + 16, 4, 4, P.collarRed); // 冷热龙头
+    R(ctx, x + 5, y + 24, 8, 2, P.inkSoft);
+  }
+
+  // 垃圾桶
+  function drawBin(ctx, x, y) {
+    const W = 16, H = 22;
+    propShadow(ctx, x, y + H, W);
+    BR(ctx, x + 2, y + 4, 12, H - 4, P.vendGreenDk);
+    R(ctx, x + 1, y + 2, 14, 4, P.vendGreen);
+    ctx.fillStyle = P.inkSoft; for (let xx = x + 4; xx < x + 13; xx += 3) ctx.fillRect(xx, y + 8, 1, H - 12);
+  }
+
+
+  const PROP_DRAW = {
+    vend: (ctx, p) => drawVend(ctx, p.x, p.y, p.color),
+    snack: (ctx, p) => drawSnack(ctx, p.x, p.y),
+    towelrack: (ctx, p) => drawTowelRack(ctx, p.x, p.y),
+    bench: (ctx, p) => drawBench(ctx, p.x, p.y),
+    lantern: (ctx, p) => drawLantern(ctx, p.x, p.y),
+    plant: (ctx, p) => drawPlant(ctx, p.x, p.y),
+    rock: (ctx, p) => drawRock(ctx, p.x, p.y),
+    bamboo: (ctx, p) => drawBamboo(ctx, p.x, p.y),
+    desk: (ctx, p) => drawDesk(ctx, p.x, p.y),
+    mat: (ctx, p) => drawMat(ctx, p.x, p.y),
+    sign: (ctx, p) => drawSign(ctx, p.x, p.y),
+    bucket: (ctx, p) => drawBucket(ctx, p.x, p.y),
+    stonepath: (ctx, p) => drawStonePath(ctx, p.x, p.y),
+    stonelantern: (ctx, p) => drawStoneLantern(ctx, p.x, p.y),
+    tree: (ctx, p) => drawTree(ctx, p.x, p.y),
+    table: (ctx, p) => drawTable(ctx, p.x, p.y),
+    cooler: (ctx, p) => drawCooler(ctx, p.x, p.y),
+    bin: (ctx, p) => drawBin(ctx, p.x, p.y),
+  };
+  // 道具实体占地（用于 tileAt 可走/可建判定）
+  const PROP_FOOT = {
+    vend: [30, 46], snack: [64, 50], towelrack: [34, 42], bench: [48, 22],
+    plant: [22, 30], rock: [26, 18], bamboo: [30, 52], desk: [92, 46], sign: [26, 34],
+    stonelantern: [20, 46], tree: [28, 50], table: [46, 26], cooler: [18, 42], bin: [16, 22],
+  };
+
+  function drawProps(ctx, props) {
+    for (const p of props) { const f = PROP_DRAW[p.type]; if (f) f(ctx, p); }
+  }
+
+  /* ================= 池子几何计算 ================= */
+  const WATER_COL = {
+    wood:  { base: P.waterIn,  lt: P.waterInLt,  dk: P.waterInDk  },
+    big:   { base: P.waterBig, lt: P.waterInLt,  dk: P.waterInDk  },
+    red:   { base: P.waterRed, lt: P.waterRedLt, dk: P.collarRed  },
+    stone: { base: P.waterOut, lt: P.waterOutLt, dk: P.waterOutDk },
+  };
+
+  function spread(cx, y, n, spanW) {
+    const s = [];
+    if (n === 1) { s.push({ x: Math.round(cx), y: Math.round(y), taken: false }); return s; }
+    const step = spanW / (n - 1);
+    for (let i = 0; i < n; i++) s.push({ x: Math.round(cx - spanW / 2 + step * i), y: Math.round(y), taken: false });
+    return s;
+  }
+
+  function makeBath(cfg) {
+    const b = Object.assign({}, cfg);
+    b.kind = cfg.kind;
+    b.wcol = WATER_COL[cfg.kind];
+    b.phase = (cfg.id.charCodeAt(1) * 1.7) % 6.28;
+    if (cfg.kind === "stone") {
+      b.x = cfg.cx - cfg.rx; b.y = cfg.cy - cfg.ry; b.w = cfg.rx * 2; b.h = cfg.ry * 2;
+      // 水面椭圆（上/侧石沿 ~9，前石沿更厚）
+      b.water = { cx: cfg.cx, cy: cfg.cy - 3, rx: cfg.rx - 9, ry: cfg.ry - 13 };
+      const wb = b.water.cy + b.water.ry;           // 水面前沿 y
+      b.front = { x: b.x + 6, y: wb - 4, w: b.w - 12, h: (b.y + b.h) - (wb - 4) };
+      const seatY = wb - 1;
+      b.seats = spread(cfg.cx, seatY, cfg.n, Math.min(b.water.rx * 2 - 22, cfg.n * 22));
+      // 石沿：绕椭圆布石，front 标记底部弧
+      b.stones = [];
+      const N = Math.max(14, Math.round((cfg.rx + cfg.ry) / 3));
+      const rng = U.rng(cfg.cx + cfg.cy);
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const sx = cfg.cx + Math.cos(a) * (cfg.rx - 4);
+        const sy = cfg.cy + Math.sin(a) * (cfg.ry - 3);
+        const rr = 6 + ((rng() * 3) | 0);
+        b.stones.push({ x: Math.round(sx), y: Math.round(sy), r: rr, front: Math.sin(a) > 0.45 });
+      }
+    } else {
+      const fT = 8, fF = 13;                         // 上/侧木沿厚、前木沿厚
+      const wx = cfg.x + fT, wy = cfg.y + fT, ww = cfg.w - fT * 2;
+      const wb = cfg.y + cfg.h - fF;                  // 水面前沿 y
+      b.water = { x: wx, y: wy, w: ww, h: wb - wy };
+      b.front = { x: cfg.x, y: wb - 4, w: cfg.w, h: (cfg.y + cfg.h) - (wb - 4) };
+      const seatY = wb - 1;
+      b.seats = spread(wx + ww / 2, seatY, cfg.n, Math.min(ww - 20, cfg.n * 22));
+    }
+    return b;
+  }
+
+  /* ================= 池子绘制 ================= */
+  // 钙华网纹（静态，随池子种子固定）—— 参考文件的白色“龟裂网”水光
+  function drawCaustics(ctx, b) {
+    const w = b.water, c = b.wcol;
+    const rng = U.rng((b.x | 0) * 7 + (b.y | 0) * 13 + 5);
+    const area = (b.kind === "stone") ? w.rx * w.ry : w.w * w.h;
+    const n = Math.round(area / 260) + 8;
+    for (let i = 0; i < n; i++) {
+      let px, py;
+      if (b.kind === "stone") {
+        const a = rng() * Math.PI * 2, rr = Math.sqrt(rng());
+        px = w.cx + Math.cos(a) * w.rx * rr; py = w.cy + Math.sin(a) * w.ry * rr;
+      } else { px = w.x + rng() * w.w; py = w.y + rng() * w.h; }
+      const len = 6 + ((rng() * 9) | 0);
+      ctx.fillStyle = (rng() < 0.55) ? P.foam : c.lt;
+      ctx.globalAlpha = 0.4 + rng() * 0.35;
+      // 曲折小线段 → 连成的网纹
+      let cx = px, cy = py;
+      const seg = 2 + ((rng() * 3) | 0);
+      for (let k = 0; k < seg; k++) {
+        const nx = cx + ((rng() * len) | 0) - len / 2, ny = cy + ((rng() * len) | 0) - len / 2;
+        drawLine(ctx, cx, cy, nx, ny);
+        cx = nx; cy = ny;
+      }
+    }
+    // 几块大泡沫
+    ctx.fillStyle = P.foam;
+    for (let i = 0; i < 3; i++) {
+      let px, py;
+      if (b.kind === "stone") { const a = rng() * 6.28, rr = Math.sqrt(rng()) * 0.8; px = w.cx + Math.cos(a) * w.rx * rr; py = w.cy + Math.sin(a) * w.ry * rr; }
+      else { px = w.x + rng() * w.w; py = w.y + rng() * w.h; }
+      ctx.globalAlpha = 0.3 + rng() * 0.2;
+      ell(ctx, Math.round(px), Math.round(py), 3 + ((rng() * 3) | 0), 2, P.foam);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawLine(ctx, x0, y0, x1, y1) {
+    // 简单 Bresenham 画 1px 线
+    x0 |= 0; y0 |= 0; x1 |= 0; y1 |= 0;
+    const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx - dy;
+    for (;;) {
+      ctx.fillRect(x0, y0, 1, 1);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 > -dy) { err -= dy; x0 += sx; }
+      if (e2 < dx) { err += dx; y0 += sy; }
+    }
+  }
+
+  function clipWater(ctx, b) {
+    ctx.beginPath();
+    if (b.kind === "stone") ctx.ellipse(b.water.cx, b.water.cy, b.water.rx, b.water.ry, 0, 0, Math.PI * 2);
+    else ctx.rect(b.water.x, b.water.y, b.water.w, b.water.h);
+    ctx.clip();
+  }
+
+  // —— 后层：水底色 + 钙华 + 后/侧池沿 ——
+  function drawBathBack(ctx, b) {
+    const c = b.wcol;
+    // 池底阴影
+    if (b.kind === "stone") { ell(ctx, b.cx, b.cy + 4, b.rx + 2, b.ry + 2, rgba(P.ink, 0.14)); }
+    else { ctx.fillStyle = rgba(P.ink, 0.14); ctx.fillRect(b.x, b.y + b.h, b.w, 4); }
+
+    if (b.kind === "stone") {
+      // 水底色（椭圆）
+      ctx.save(); clipWater(ctx, b);
+      R(ctx, b.x, b.y, b.w, b.h, c.base);
+      // 由后向前的水深渐变
+      const g = ctx.createLinearGradient(0, b.water.cy - b.water.ry, 0, b.water.cy + b.water.ry);
+      g.addColorStop(0, rgba(c.dk, 0.35)); g.addColorStop(0.5, rgba(c.base, 0)); g.addColorStop(1, rgba(c.lt, 0.35));
+      ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
+      drawCaustics(ctx, b);
+      ctx.restore();
+      // 全部石沿（前层会重画前弧）
+      for (const s of b.stones) drawStone(ctx, s);
+    } else {
+      // 木框（整框）+ 水
+      drawWoodFrame(ctx, b, false);
+      ctx.save(); clipWater(ctx, b);
+      R(ctx, b.water.x, b.water.y, b.water.w, b.water.h, c.base);
+      const g = ctx.createLinearGradient(0, b.water.y, 0, b.water.y + b.water.h);
+      g.addColorStop(0, rgba(c.dk, 0.4)); g.addColorStop(0.55, rgba(c.base, 0)); g.addColorStop(1, rgba(c.lt, 0.3));
+      ctx.fillStyle = g; ctx.fillRect(b.water.x, b.water.y, b.water.w, b.water.h);
+      drawCaustics(ctx, b);
+      ctx.restore();
+      // 进水口（室内/大池/红汤 左上角注水，呼应参考文件5）
+      if (b.kind !== "stone") drawSpout(ctx, b.x + 10, b.y + 2, c);
+    }
+  }
+
+  function drawStone(ctx, s) {
+    ell(ctx, s.x, s.y + 1, s.r, s.r - 1, P.stoneShadow);
+    ell(ctx, s.x, s.y, s.r, s.r - 1, P.stone);
+    ell(ctx, s.x - 1, s.y - 1, s.r - 2, s.r - 3, P.stoneLt);
+    ctx.fillStyle = P.white; ctx.fillRect(s.x - 2, s.y - 2, 2, 1);
+  }
+
+  function drawWoodFrame(ctx, b, frontOnly) {
+    const x = b.x, y = b.y, w = b.w, h = b.h;
+    const c = b.kind === "red" ? { base: P.wood, lt: P.woodLt, mid: P.woodMid, dk: P.woodDk }
+                               : { base: P.woodLt, lt: P.white, mid: P.wood, dk: P.woodMid };
+    if (!frontOnly) {
+      // 外框（墨线 + 木）
+      BR(ctx, x, y, w, h, c.base);
+      // 上/左/右木沿
+      R(ctx, x + 1, y + 1, w - 2, 6, c.lt);
+      R(ctx, x + 1, y + 1, 6, h - 2, c.base);
+      R(ctx, x + w - 7, y + 1, 6, h - 2, c.base);
+      // 板条缝
+      ctx.fillStyle = c.dk;
+      for (let xx = x + 12; xx < x + w - 8; xx += 12) { ctx.fillRect(xx, y + 1, 1, 6); }
+      for (let yy = y + 12; yy < y + h - 8; yy += 12) { ctx.fillRect(x + 1, yy, 6, 1); ctx.fillRect(x + w - 7, yy, 6, 1); }
+      // 角柱
+      for (const [px, py] of [[x, y], [x + w - 7, y], [x, y + h - 13], [x + w - 7, y + h - 13]]) {
+        R(ctx, px, py, 7, 7, c.mid); R(ctx, px + 1, py + 1, 2, 2, c.lt);
+      }
+    }
+  }
+
+  function drawSpout(ctx, x, y, c) {
+    BR(ctx, x, y, 5, 12, P.bamboo);
+    R(ctx, x, y, 12, 4, P.bamboo); R(ctx, x, y, 12, 1, P.bambooDk);
+    ctx.fillStyle = rgba(c.lt, 0.8);
+    ctx.fillRect(x + 9, y + 4, 2, 8);
+  }
+
+  // —— 前层：动画水面 + 前池沿（盖住动物下半身） ——
+  function drawBathFront(ctx, b, t) {
+    const c = b.wcol, w = b.water;
+    const bob = Math.round(Math.sin(t * 1.6 + b.phase) * 1);
+    // 动画水面（裁剪到水面）
+    ctx.save();
+    clipWater(ctx, b);
+    // 滚动高光条
+    for (let i = 0; i < 3; i++) {
+      const span = b.kind === "stone" ? w.ry * 2 : w.h;
+      const yy = (b.kind === "stone" ? w.cy - w.ry : w.y) + ((t * 13 + i * (span / 3) + b.phase * 9) % (span + 6)) - 3 + bob;
+      ctx.globalAlpha = 0.4;
+      ctx.fillStyle = (i % 2) ? c.lt : P.foam;
+      const x0 = b.kind === "stone" ? w.cx - w.rx : w.x;
+      const x1 = b.kind === "stone" ? w.cx + w.rx : w.x + w.w;
+      for (let x = x0 + 2; x < x1 - 6; x += 13) {
+        const xx = x + Math.round(Math.sin(t * 2 + x * 0.2 + i) * 3);
+        ctx.fillRect(xx, Math.round(yy), 5, 1);
+      }
+    }
+    // 漂浮泡沫
+    ctx.globalAlpha = 0.55; ctx.fillStyle = P.foam;
+    for (let i = 0; i < 2; i++) {
+      const fx = (b.kind === "stone" ? w.cx - w.rx * 0.4 + i * w.rx * 0.7 : w.x + w.w * (0.3 + 0.4 * i))
+        + Math.round(Math.sin(t * 1.3 + i * 2) * 4);
+      const fy = (b.kind === "stone" ? w.cy : w.y + w.h * 0.45) + Math.round(Math.cos(t * 1.1 + i) * 3) + bob;
+      ell(ctx, Math.round(fx), Math.round(fy), 4, 2, P.foam);
+    }
+    // 圆池涟漪环
+    if (b.kind === "stone") {
+      for (let i = 0; i < 2; i++) {
+        const ph = (t * 0.5 + i * 0.5 + b.phase) % 1;
+        ctx.globalAlpha = (1 - ph) * 0.4;
+        ctx.strokeStyle = P.foam; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(w.cx, w.cy, w.rx * (0.3 + ph * 0.6), w.ry * (0.3 + ph * 0.6), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    // 前池沿（不透明，盖住动物下半身）+ 泡沫水线
+    if (b.kind === "stone") {
+      for (const s of b.stones) if (s.front) drawStone(ctx, s);
+    } else {
+      drawFrontWoodLip(ctx, b);
+    }
+    drawFoamLine(ctx, b, t);
+  }
+
+  function drawFrontWoodLip(ctx, b) {
+    const f = b.front;
+    const c = b.kind === "red" ? { base: P.wood, lt: P.woodLt, dk: P.woodDk } : { base: P.woodLt, lt: P.white, dk: P.woodMid };
+    // 前沿木带
+    BR(ctx, b.x, f.y + 2, b.w, (b.y + b.h) - (f.y + 2), c.base);
+    R(ctx, b.x + 1, f.y + 3, b.w - 2, 2, c.lt);
+    ctx.fillStyle = c.dk;
+    for (let xx = b.x + 10; xx < b.x + b.w - 6; xx += 12) ctx.fillRect(xx, f.y + 4, 1, (b.y + b.h) - (f.y + 6));
+    shade(ctx, b.x, b.y + b.h - 3, b.w, 3, 0.2);
+  }
+
+  function drawFoamLine(ctx, b, t) {
+    // 水线泡沫：沿前池沿顶边一排小泡（盖在动物下巴处）
+    const y = b.front.y + 1 + Math.round(Math.sin(t * 2 + b.phase) * 0.5);
+    const x0 = b.front.x + 3, x1 = b.front.x + b.front.w - 3;
+    for (let x = x0; x < x1; x += 5) {
+      const yy = y + Math.round(Math.sin(t * 3 + x * 0.5) * 1);
+      ctx.fillStyle = (x & 1) ? P.foam : P.white;
+      ctx.fillRect(x, yy, 3, 2);
+    }
+  }
+
+  /* ================= 可走/可建网格 ================= */
+  function buildTileGrid(baths, props, entrance) {
+    const cols = Math.ceil(WORLD.w / TILE), rows = Math.ceil(WORLD.h / TILE);
+    const walk = new Uint8Array(cols * rows), build = new Uint8Array(cols * rows);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const wy = r * TILE + TILE / 2, i = r * cols + c;
+      if (wy < WALL_H) continue;                 // 墙/天空不可走
+      walk[i] = 1; build[i] = 1;
+    }
+    for (const b of baths) {                     // 池子：不可走/不可建
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const wx = c * TILE + TILE / 2, wy = r * TILE + TILE / 2;
+        let inside;
+        if (b.kind === "stone") { const dx = (wx - b.cx) / (b.rx + 2), dy = (wy - b.cy) / (b.ry + 2); inside = dx * dx + dy * dy <= 1; }
+        else inside = wx >= b.x - 1 && wx <= b.x + b.w + 1 && wy >= b.y - 1 && wy <= b.y + b.h + 1;
+        if (inside) { const i = r * cols + c; walk[i] = 0; build[i] = 0; }
+      }
+    }
+    for (const p of props) {                     // 实体道具占地
+      if (!p.solid) continue;
+      const foot = PROP_FOOT[p.type]; if (!foot) continue;
+      const [fw, fh] = foot;
+      const x0 = p.x - 2, y0 = p.y + fh * 0.55, x1 = p.x + fw + 2, y1 = p.y + fh;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+        const wx = c * TILE + TILE / 2, wy = r * TILE + TILE / 2;
+        if (wx >= x0 && wx <= x1 && wy >= y0 && wy <= y1) { const i = r * cols + c; walk[i] = 0; build[i] = 0; }
+      }
+    }
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { // 入口门垫：可走不可建
+      const wx = c * TILE + TILE / 2, wy = r * TILE + TILE / 2;
+      if (Math.abs(wx - entrance.x) < 30 && Math.abs(wy - entrance.y) < 22) { const i = r * cols + c; build[i] = 0; walk[i] = 1; }
+    }
+    return { cols, rows, walk, build };
+  }
+
+  // 构建一个房间的离屏层与数据
+  let _rooms = null;
+  function buildRoom(def) {
+    const baths = def.baths.map(makeBath);
+    const ground = newCanvas(WORLD.w, WORLD.h);
+    drawRoomGround(ground.getContext("2d"), def.ground, baths);
+    const propsLayer = newCanvas(WORLD.w, WORLD.h);
+    drawProps(propsLayer.getContext("2d"), def.props);
+    const back = newCanvas(WORLD.w, WORLD.h);
+    const bx = back.getContext("2d");
+    for (const b of baths) drawBathBack(bx, b);
+    const grid = buildTileGrid(baths, def.props, def.entrance);
+    return { def, baths, props: def.props, ground, propsLayer, back, grid };
+  }
+
+  /* ================= 模块接口（按房间切换） ================= */
+  const Scene = {
+    bounds: { minX: 0, minY: 0, maxX: WORLD.w, maxY: WORLD.h },
+    rooms: ROOMS,
+    zones: ROOMS,                 // 兼容旧引用
+    baths: [],
+    props: [],
+    entrance: { x: WORLD.w / 2, y: WORLD.h - 16 },
+    TILE: TILE,
+    roomIndex: 0,
+    activeId: ROOMS[0].id,
+
+    build() {
+      _rooms = ROOMS.map(buildRoom);
+      this.setRoom(0);
+      this.bounds = { minX: 0, minY: 0, maxX: WORLD.w, maxY: WORLD.h };
+      if (LP.camera) LP.camera.bounds = this.bounds;
+      _built = true;
+      return this;
+    },
+
+    setRoom(i) {
+      if (!_rooms || !_rooms.length) return null;
+      i = U.clamp(i, 0, _rooms.length - 1);
+      this.roomIndex = i;
+      const r = _rooms[i];
+      this.activeId = r.def.id;
+      this.baths = r.baths;
+      this.props = r.props;
+      this.entrance = r.def.entrance;
+      _ground = r.ground; _props = r.propsLayer; _back = r.back;
+      _cols = r.grid.cols; _rows = r.grid.rows; _walk = r.grid.walk; _build = r.grid.build;
+      return r.def;
+    },
+    roomIndexOf(id) { for (let i = 0; i < ROOMS.length; i++) if (ROOMS[i].id === id) return i; return -1; },
+
+    renderGround(ctx) { if (_ground) ctx.drawImage(_ground, 0, 0); },
+    renderProps(ctx) { if (_props) ctx.drawImage(_props, 0, 0); },
+    renderBathsBack(ctx) { if (_back) ctx.drawImage(_back, 0, 0); },
+    renderBathsFront(ctx, t) { for (const b of this.baths) drawBathFront(ctx, b, t || 0); },
+
+    tileAt(wx, wy) {
+      const c = Math.floor(wx / TILE), r = Math.floor(wy / TILE);
+      if (c < 0 || r < 0 || c >= _cols || r >= _rows) return { walkable: false, buildable: false, zone: this.activeId };
+      const i = r * _cols + c;
+      return { walkable: !!_walk[i], buildable: !!_build[i], zone: this.activeId };
+    },
+
+    bathById(id) { for (const b of this.baths) if (b.id === id) return b; return null; },
+    seatAt(id) { const b = this.bathById(id); if (!b) return null; for (const s of b.seats) if (!s.taken) return s; return null; },
+    occupySeat(id) { const b = this.bathById(id); if (!b) return null; for (const s of b.seats) if (!s.taken) { s.taken = true; return s; } return null; },
+    freeSeat(id, seat) { const b = this.bathById(id); if (!b) return; if (seat) seat.taken = false; },
+    capacity() { let n = 0; for (const b of this.baths) n += b.seats.length; return n; },
+
+    // 建造模式动态追加到当前房间（持久化在该房间）
+    _regrid() {
+      const g = buildTileGrid(this.baths, this.props, this.entrance);
+      _cols = g.cols; _rows = g.rows; _walk = g.walk; _build = g.build;
+      if (_rooms && _rooms[this.roomIndex]) _rooms[this.roomIndex].grid = g;
+    },
+    addBath(cfg) {
+      const b = makeBath(cfg);
+      this.baths.push(b);
+      if (_back) drawBathBack(_back.getContext("2d"), b);
+      this._regrid();
+      return b;
+    },
+    addProp(p) {
+      this.props.push(p);
+      if (_props) { const f = PROP_DRAW[p.type]; if (f) f(_props.getContext("2d"), p); }
+      this._regrid();
+      return p;
+    },
+
+    onResize() { if (!_built) this.build(); },
+  };
+
+  LP.registerModule("Scene", Scene);
+})();
+
+</script>
+<script>
+/* inlined from 文件/js/camera.js */
+/* camera.js — 镜头与运镜 → LP.CameraRig
+ *
+ * 房间制（单屏）：默认 zoom=1 时整座房间恰好铺满视口，无需也无法滚动；
+ * 滚轮仅在小范围内做“查看式”缩放（阶梯 1~2），放大后可在房间边界内平移。
+ * 切换房间走淡入淡出转场：画面最暗时调用 swapFn 完成房间数据切换（无感）。
+ *
+ * 驱动 engine.js 里已有的 LP.camera（x/y=视口中心·世界像素, zoom, vw/vh, bounds），
+ * 不替换其接口：apply / screenToWorld / worldToScreen / center / _clamp 全部保持可用。
+ */
+(function () {
+  "use strict";
+  const LP = (window.LinePup = window.LinePup || {});
+  const U = LP.U;
+  const cam = LP.camera;
+
+  const LADDER = [1, 1.25, 1.5, 1.75, 2]; // 查看式缩放阶梯（1=整房铺满）
+
+  const S = {
+    time: 0, idle: 0,
+    offX: 0, offY: 0,      // 叠加到 apply 的整数偏移（震屏+待机漂移）
+    pdx: 0, pdy: 0,        // 上一帧累计拖拽量
+    pt: null,              // 平移补间 {t,dur,fx,fy,tx,ty}
+    zt: null,              // 缩放补间 {t,dur,fz,tz,avx,avy,awx,awy}
+    tr: null,              // 换房转场 {t,dur,name,fade,swapFn,swapped}
+    shake: null,           // {t,dur,amp}
+  };
+
+  /* —— 在 apply 上叠加整数像素偏移，保证画面始终锐利 —— */
+  cam.apply = function (ctx) {
+    const z = this.zoom;
+    const tx = Math.round(this.vw / 2 - this.x * z) + S.offX;
+    const ty = Math.round(this.vh / 2 - this.y * z) + S.offY;
+    ctx.translate(tx, ty);
+    ctx.scale(z, z);
+  };
+
+  function nearestLadder(z) {
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < LADDER.length; i++) {
+      const d = Math.abs(LADDER[i] - z);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+
+  function anchor() {
+    const inp = LP.input;
+    const avx = (inp.vx || inp.vy) ? inp.vx : cam.vw / 2;
+    const avy = (inp.vx || inp.vy) ? inp.vy : cam.vh / 2;
+    return { avx, avy, aw: cam.screenToWorld(avx, avy) };
+  }
+
+  const Rig = {
+    /* 每帧更新。opts = { panEnabled:bool, zoomEnabled:bool } */
+    update(dt, opts) {
+      opts = opts || {};
+      const inp = LP.input;
+      S.time += dt;
+      let interacting = false;
+
+      // —— 拖拽平移（仅在放大后有意义；边界夹取在 _clamp 内）——
+      if (opts.panEnabled && inp.down) {
+        if (inp.justDown) { S.pdx = 0; S.pdy = 0; }
+        if (inp.dragged) {
+          const ddx = inp.dragDX - S.pdx, ddy = inp.dragDY - S.pdy;
+          S.pdx = inp.dragDX; S.pdy = inp.dragDY;
+          if (ddx || ddy) { Rig.panBy(ddx, ddy); S.pt = null; interacting = true; }
+        }
+      } else { S.pdx = 0; S.pdy = 0; }
+
+      // —— 滚轮缩放 ——
+      if (opts.zoomEnabled && inp.wheel) {
+        Rig.zoomBy(inp.wheel < 0 ? 1 : -1);
+        interacting = true;
+      }
+
+      // —— 平移补间 ——
+      if (S.pt) {
+        const p = S.pt; p.t += dt;
+        const ph = Math.min(1, p.t / p.dur), e = U.easeInOut(ph);
+        cam.x = U.lerp(p.fx, p.tx, e);
+        cam.y = U.lerp(p.fy, p.ty, e);
+        cam._clamp();
+        if (ph >= 1) S.pt = null;
+      }
+
+      // —— 缩放补间（指针下世界点保持不动）——
+      if (S.zt) {
+        const z = S.zt; z.t += dt;
+        const ph = Math.min(1, z.t / z.dur), e = U.easeInOut(ph);
+        const nz = U.lerp(z.fz, z.tz, e);
+        cam.zoom = nz;
+        cam.x = z.awx - (z.avx - cam.vw / 2) / nz;
+        cam.y = z.awy - (z.avy - cam.vh / 2) / nz;
+        cam._clamp();
+        if (ph >= 1) S.zt = null;
+      }
+
+      // —— 换房转场（淡出→最暗时 swap→淡入）——
+      if (S.tr) {
+        const tr = S.tr; tr.t += dt;
+        const ph = Math.min(1, tr.t / tr.dur);
+        tr.fade = Math.sin(Math.PI * ph); // 0→1→0
+        if (!tr.swapped && ph >= 0.5) { tr.swapped = true; if (tr.swapFn) tr.swapFn(); }
+        if (ph >= 1) S.tr = null;
+        interacting = true;
+      }
+
+      // —— 震屏（整数像素，平方衰减）——
+      let sx = 0, sy = 0;
+      if (S.shake) {
+        const sh = S.shake; sh.t += dt;
+        const k = 1 - sh.t / sh.dur;
+        if (k <= 0) S.shake = null;
+        else {
+          const m = sh.amp * k * k;
+          sx = Math.round((Math.random() * 2 - 1) * m);
+          sy = Math.round((Math.random() * 2 - 1) * m);
+        }
+      }
+
+      // —— 待机微漂移（4s 无操作后，±2 虚拟 px）——
+      if (!interacting && !inp.down && !S.pt && !S.zt && !S.tr) S.idle += dt; else S.idle = 0;
+      let dx = 0, dy = 0;
+      if (S.idle > 4) {
+        dx = Math.round(Math.sin(S.time * 0.55) * 1.5);
+        dy = Math.round(Math.cos(S.time * 0.43) * 1.5);
+      }
+      S.offX = sx + dx;
+      S.offY = sy + dy;
+    },
+
+    /* 平移：内容跟随指针 1:1（dxCss/dyCss 为 CSS 像素增量） */
+    panBy(dxCss, dyCss) {
+      const k = LP.engine.scale * cam.zoom;
+      if (!k) return;
+      cam.x -= dxCss / k;
+      cam.y -= dyCss / k;
+      cam._clamp();
+    },
+
+    panTo(x, y, smooth) {
+      if (smooth) { S.pt = { t: 0, dur: 0.4, fx: cam.x, fy: cam.y, tx: x, ty: y }; }
+      else Rig.center(x, y);
+    },
+
+    center(x, y) { S.pt = null; cam.center(x, y); },
+
+    /* 缩放到 z（限制在阶梯范围），锚定指针；smooth 默认 true */
+    zoomTo(z, smooth) {
+      z = U.clamp(z, LADDER[0], LADDER[LADDER.length - 1]);
+      const a = anchor();
+      if (smooth === false) {
+        S.zt = null;
+        cam.zoom = z;
+        cam.x = a.aw.x - (a.avx - cam.vw / 2) / z;
+        cam.y = a.aw.y - (a.avy - cam.vh / 2) / z;
+        cam._clamp();
+      } else {
+        S.zt = { t: 0, dur: 0.26, fz: cam.zoom, tz: z, avx: a.avx, avy: a.avy, awx: a.aw.x, awy: a.aw.y };
+      }
+    },
+
+    zoomBy(step) {
+      const i = U.clamp(nearestLadder(cam.zoom) + step, 0, LADDER.length - 1);
+      Rig.zoomTo(LADDER[i]);
+    },
+
+    /* 复位视图：zoom=1，整房居中（换房后调用） */
+    resetView() {
+      S.pt = null; S.zt = null;
+      cam.zoom = 1;
+      const b = cam.bounds;
+      const cx = b ? (b.minX + b.maxX) / 2 : cam.vw / 2;
+      const cy = b ? (b.minY + b.maxY) / 2 : cam.vh / 2;
+      cam.center(cx, cy);
+    },
+
+    /* 换房转场：0.5s 淡入淡出；最暗时调用 swapFn（切房间数据+resetView） */
+    roomTransition(name, swapFn) {
+      S.pt = null; S.zt = null;
+      S.tr = { t: 0, dur: 0.5, name: name || "", fade: 0, swapFn: swapFn, swapped: false };
+    },
+
+    shake(amt) { S.shake = { t: 0, dur: 0.35 + Math.min(0.2, amt * 0.02), amp: amt || 4 }; },
+
+    isTransitioning() { return !!S.tr; },
+
+    /* 转场遮罩（虚拟像素 0..vw × 0..vh，世界渲染之后调用） */
+    renderOverlay(ctx) {
+      if (!S.tr || S.tr.fade <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = S.tr.fade * 0.62;
+      ctx.fillStyle = LP.PAL.ink;
+      ctx.fillRect(0, 0, cam.vw, cam.vh);
+      const a2 = U.clamp((S.tr.fade - 0.4) / 0.6, 0, 1);
+      if (a2 > 0 && S.tr.name) {
+        ctx.globalAlpha = a2;
+        ctx.font = "bold 15px sans-serif";
+        ctx.textAlign = "center";
+        const w = S.tr.name.length * 16 + 30, h = 26;
+        const x = Math.round(cam.vw / 2 - w / 2), y = Math.round(cam.vh / 2 - h / 2);
+        ctx.fillStyle = LP.PAL.ink; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+        ctx.fillStyle = LP.PAL.uiPanel; ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = LP.PAL.uiBrown; ctx.fillRect(x, y, w, 2);
+        ctx.fillStyle = LP.PAL.ink;
+        ctx.fillText(S.tr.name, cam.vw / 2, y + 18);
+      }
+      ctx.restore();
+    },
+  };
+
+  LP.registerModule("CameraRig", Rig);
+})();
+
+</script>
+<script>
+/* inlined from 文件/js/effects.js */
+/* effects.js — 特效与氛围（Agent 5）→ LP.FX
+ *
+ * 两类能力：
+ *  1) 世界空间发射器（挂在 LP.particles 对象池上，运动由粒子自身 vx/vy/g + draw(ctx,p) 表达；
+ *     engine 已逐帧调用 LP.particles.update(dt)，game.js 在 LP.inWorld 内调用 LP.particles.draw(ctx)）：
+ *       steam(x,y)     温泉白雾团，上升变淡（参考文件5 池面蒸汽）
+ *       hearts(x,y)    粉色爱心上浮淡出（参考文件1 招牌爱心元素）
+ *       coinPop(x,y,n) n 枚金币抛物线弹出 + 闪光（获得金币）
+ *       sparkle(x,y)   黄白小十字星闪烁
+ *       splash(x,y)    入水/出水水花
+ *       bubble(x,y)    上升气泡
+ *       ring(x,y,color)扩散反馈圈（点击/选中反馈）
+ *       confetti()     从视口顶部撒彩纸（解锁新区/完成任务）
+ *  2) 屏幕空间叠层（虚拟像素 0..VW×0..VH，game.js 在世界渲染之后调用）：
+ *       dayNightTint(ctx, VW, VH, time)  120s 昼夜色温循环（暖晓→白昼→金暮→凉夜），低透明度不糊画
+ *       vignette(ctx, VW, VH)            柔和暗角
+ *
+ * 全部使用 PAL 颜色（或其透明叠色），粒子绘制全部像素对齐、无抗锯齿。
+ */
+(function () {
+  "use strict";
+  const LP = (window.LinePup = window.LinePup || {});
+  const PAL = LP.PAL;
+  const U = LP.U;
+  const rgba = LP.rgba;
+
+  const MAX_PARTICLES = 420; // 性能上限，超出则跳过新发射
+  function room(n) { return LP.particles.list.length + (n || 1) <= MAX_PARTICLES; }
+
+  /* ================= 像素绘制小工具 ================= */
+  // 实心像素圆（按行扫描，整数宽度 → 锐利）
+  function pxDisc(ctx, cx, cy, r, color, a) {
+    cx = Math.round(cx); cy = Math.round(cy); r = Math.max(0, r | 0);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = color;
+    for (let yy = -r; yy <= r; yy++) {
+      const xe = Math.round(Math.sqrt(Math.max(0, r * r - yy * yy)));
+      ctx.fillRect(cx - xe, cy + yy, xe * 2 + 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // 像素圆环（离散点，1px）
+  function pxRing(ctx, cx, cy, r, color, a) {
+    cx = Math.round(cx); cy = Math.round(cy);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = color;
+    const steps = Math.max(10, r * 6);
+    for (let i = 0; i < steps; i++) {
+      const ang = (i / steps) * Math.PI * 2;
+      ctx.fillRect(Math.round(cx + Math.cos(ang) * r), Math.round(cy + Math.sin(ang) * r), 1, 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 7×6 像素爱心（参考文件1 的粉色爱心）
+  const HEART_ROWS = [
+    ".XX.XX.",
+    "XXXXXXX",
+    "XXXXXXX",
+    ".XXXXX.",
+    "..XXX..",
+    "...X...",
+  ];
+  function drawHeart(ctx, x, y, a) {
+    ctx.globalAlpha = a;
+    for (let r = 0; r < HEART_ROWS.length; r++) {
+      const row = HEART_ROWS[r];
+      ctx.fillStyle = r >= 3 ? PAL.heartDk : PAL.heart;
+      for (let c = 0; c < row.length; c++) {
+        if (row[c] === "X") ctx.fillRect(x - 3 + c, y - 3 + r, 1, 1);
+      }
+    }
+    // 左上高光
+    ctx.fillStyle = PAL.white;
+    ctx.globalAlpha = a * 0.9;
+    ctx.fillRect(x - 2, y - 2, 1, 1);
+    ctx.globalAlpha = 1;
+  }
+
+  // 5px 金币（金底 + 暗边 + 高光）
+  function drawCoin(ctx, x, y, a) {
+    x = Math.round(x); y = Math.round(y);
+    pxDisc(ctx, x, y, 2, PAL.coinDk, a);
+    pxDisc(ctx, x, y - 1, 2, PAL.coin, a);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = PAL.white;
+    ctx.fillRect(x - 1, y - 2, 1, 1);
+    ctx.globalAlpha = 1;
+  }
+
+  /* ================= 世界空间发射器 ================= */
+  const FX = {
+    /* 温泉蒸汽：柔软白雾团上升、摆动、淡出 */
+    steam(x, y) {
+      if (!room()) return;
+      LP.particles.spawn({
+        x: x + (Math.random() * 6 - 3), y: y,
+        vx: Math.random() * 6 - 3, vy: -9 - Math.random() * 5,
+        g: -2, t: 0, life: 1.4 + Math.random() * 0.6,
+        seed: Math.random() * 6.28, r0: 2 + ((Math.random() * 2) | 0),
+        draw(ctx, p) {
+          const k = p.t / p.life;
+          const a = (1 - k) * 0.5;
+          if (a <= 0.01) return;
+          const wob = Math.round(Math.sin(p.t * 3 + p.seed) * 2);
+          const r = p.r0 + Math.round(k * 4);
+          pxDisc(ctx, p.x + wob, p.y, r, PAL.steam, a);
+          pxDisc(ctx, p.x + wob + 2, p.y - 1, Math.max(1, r - 1), PAL.steam, a * 0.8);
+        },
+      });
+    },
+
+    /* 爱心：粉色爱心上浮、轻摆、淡出 */
+    hearts(x, y) {
+      if (!room()) return;
+      LP.particles.spawn({
+        x: x, y: y,
+        vx: Math.random() * 4 - 2, vy: -13 - Math.random() * 4,
+        t: 0, life: 1.3 + Math.random() * 0.4, seed: Math.random() * 6.28,
+        draw(ctx, p) {
+          const k = p.t / p.life;
+          const a = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
+          const wob = Math.round(Math.sin(p.t * 4 + p.seed) * 2);
+          drawHeart(ctx, p.x + wob, p.y, a);
+        },
+      });
+    },
+
+    /* 金币弹出：n 枚金币小抛物线 + 起点闪光，末段淡出 */
+    coinPop(x, y, n) {
+      n = n || 3;
+      if (!room(n + 1)) return;
+      for (let i = 0; i < n; i++) {
+        LP.particles.spawn({
+          x: x, y: y,
+          vx: (i - (n - 1) / 2) * 18 + (Math.random() * 16 - 8),
+          vy: -70 - Math.random() * 30, g: 240,
+          t: 0, life: 0.85 + Math.random() * 0.15,
+          draw(ctx, p) {
+            const k = p.t / p.life;
+            const a = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+            drawCoin(ctx, p.x, p.y, a);
+          },
+        });
+      }
+      FX.sparkle(x, y - 2);
+    },
+
+    /* 闪光：黄白十字星，胀一下再缩 */
+    sparkle(x, y) {
+      if (!room(2)) return;
+      for (let i = 0; i < 2; i++) {
+        LP.particles.spawn({
+          x: x + (Math.random() * 8 - 4), y: y + (Math.random() * 6 - 3),
+          t: 0, life: 0.45 + Math.random() * 0.2, delay: i * 0.08,
+          draw(ctx, p) {
+            const tt = p.t - p.delay;
+            if (tt < 0) return;
+            const k = tt / p.life;
+            if (k >= 1) return;
+            const s = 1 + Math.round(Math.sin(Math.PI * k) * 2);
+            const cx = Math.round(p.x), cy = Math.round(p.y);
+            ctx.globalAlpha = Math.sin(Math.PI * k);
+            ctx.fillStyle = k < 0.5 ? PAL.sparkle : PAL.white;
+            ctx.fillRect(cx - s, cy, s * 2 + 1, 1);
+            ctx.fillRect(cx, cy - s, 1, s * 2 + 1);
+            ctx.globalAlpha = 1;
+          },
+        });
+      }
+    },
+
+    /* 水花：几滴水珠抛物线溅起 */
+    splash(x, y) {
+      const n = 5;
+      if (!room(n)) return;
+      const cols = [PAL.waterInLt, PAL.foam, PAL.white, PAL.waterOutLt];
+      for (let i = 0; i < n; i++) {
+        LP.particles.spawn({
+          x: x + (Math.random() * 6 - 3), y: y,
+          vx: Math.random() * 90 - 45, vy: -50 - Math.random() * 40, g: 260,
+          t: 0, life: 0.45 + Math.random() * 0.15,
+          color: cols[(Math.random() * cols.length) | 0],
+          draw(ctx, p) {
+            const k = p.t / p.life;
+            ctx.globalAlpha = 1 - k * 0.6;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+            ctx.globalAlpha = 1;
+          },
+        });
+      }
+    },
+
+    /* 气泡：小圆环上升、摆动、淡出 */
+    bubble(x, y) {
+      if (!room()) return;
+      LP.particles.spawn({
+        x: x + (Math.random() * 4 - 2), y: y,
+        vx: Math.random() * 4 - 2, vy: -8 - Math.random() * 4,
+        t: 0, life: 1.8 + Math.random() * 0.5, seed: Math.random() * 6.28,
+        draw(ctx, p) {
+          const k = p.t / p.life;
+          const wob = Math.round(Math.sin(p.t * 4 + p.seed) * 1.5);
+          pxRing(ctx, p.x + wob, p.y, 2 + Math.round(k), PAL.white, (1 - k) * 0.7);
+        },
+      });
+    },
+
+    /* 扩散反馈圈（点击/选中） */
+    ring(x, y, color) {
+      if (!room()) return;
+      LP.particles.spawn({
+        x: x, y: y, t: 0, life: 0.55, color: color || PAL.white,
+        draw(ctx, p) {
+          const k = p.t / p.life;
+          pxRing(ctx, p.x, p.y, 3 + Math.round(k * 13), p.color, (1 - k) * 0.9);
+        },
+      });
+    },
+
+    /* 彩纸：从视口顶部撒下（解锁新区/完成任务） */
+    confetti() {
+      const n = 40;
+      if (!room(n)) return;
+      const cam = LP.camera;
+      const span = cam.vw / cam.zoom;
+      const left = cam.x - span / 2;
+      const top = cam.y - cam.vh / (2 * cam.zoom) - 4;
+      const cols = [PAL.collarRed, PAL.coin, PAL.waterOut, PAL.heart, PAL.leaf, PAL.white, PAL.vendBlue, PAL.lantern];
+      for (let i = 0; i < n; i++) {
+        LP.particles.spawn({
+          x: left + Math.random() * span, y: top - Math.random() * 16,
+          vx: Math.random() * 28 - 14, vy: 40 + Math.random() * 40, g: 30,
+          t: 0, life: 2.2 + Math.random(), seed: Math.random() * 6.28,
+          color: cols[(Math.random() * cols.length) | 0],
+          draw(ctx, p) {
+            const k = p.t / p.life;
+            ctx.globalAlpha = k > 0.8 ? 1 - (k - 0.8) / 0.2 : 1;
+            ctx.fillStyle = p.color;
+            // 翻转抖动模拟纸片旋转（保持像素对齐）
+            const w = Math.sin(p.t * 10 + p.seed) > 0 ? 3 : 1;
+            ctx.fillRect(Math.round(p.x), Math.round(p.y), w, 3);
+            ctx.globalAlpha = 1;
+          },
+        });
+      }
+    },
+
+    /* ================= 屏幕空间叠层 ================= */
+
+    /* 昼夜色温循环：time（秒）→ 120s 一周期。
+     * 暖晓 → 白昼（几乎无着色）→ 金暮 → 凉夜。低透明度填充，绝不糊掉像素画。 */
+    dayNightTint(ctx, VW, VH, time) {
+      VW = VW || LP.engine.VW; VH = VH || LP.engine.VH;
+      const CYCLE = 120;
+      let p = (((time || 0) % CYCLE) + CYCLE) % CYCLE / CYCLE;
+      const K = FX._tintKeys;
+      // 找所在区间（最后一个区间绕回 0）
+      let i = K.length - 1;
+      for (let j = 0; j < K.length; j++) {
+        if (K[j].p <= p) i = j;
+      }
+      const a = K[i], b = K[(i + 1) % K.length];
+      const bp = b.p <= a.p ? b.p + 1 : b.p;
+      const lt = U.clamp((p - a.p) / (bp - a.p), 0, 1);
+      const r = Math.round(U.lerp(a.r, b.r, lt));
+      const g = Math.round(U.lerp(a.g, b.g, lt));
+      const bl = Math.round(U.lerp(a.b, b.b, lt));
+      const al = U.lerp(a.a, b.a, lt);
+      if (al > 0.004) {
+        ctx.fillStyle = `rgba(${r},${g},${bl},${al})`;
+        ctx.fillRect(0, 0, VW, VH);
+      }
+    },
+
+    /* 柔和暗角 */
+    vignette(ctx, VW, VH) {
+      VW = VW || LP.engine.VW; VH = VH || LP.engine.VH;
+      const g = ctx.createRadialGradient(
+        VW / 2, VH / 2, Math.min(VW, VH) * 0.35,
+        VW / 2, VH / 2, Math.max(VW, VH) * 0.78
+      );
+      g.addColorStop(0, rgba(PAL.ink, 0));
+      g.addColorStop(1, rgba(PAL.ink, 0.22));
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, VW, VH);
+    },
+  };
+
+  // 昼夜关键帧（颜色全部取自 PAL）
+  FX._tintKeys = (function () {
+    function rgb(hex) {
+      const n = parseInt(hex.replace("#", ""), 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+    function k(p, hex, a) { const c = rgb(hex); c.p = p; c.a = a; return c; }
+    return [
+      k(0.00, PAL.lantern, 0.14),   // 暖晓
+      k(0.14, PAL.white, 0.03),     // 清晨
+      k(0.34, PAL.white, 0.00),     // 白昼（无着色）
+      k(0.50, PAL.lanternDk, 0.13), // 金暮
+      k(0.62, PAL.collarRed, 0.09), // 傍晚
+      k(0.74, PAL.vendBlue, 0.15),  // 入夜
+      k(0.88, PAL.waterInDk, 0.20), // 深夜
+      k(1.00, PAL.lantern, 0.14),   // 绕回暖晓
+    ];
+  })();
+
+  LP.registerModule("FX", FX);
+})();
+
+</script>
+<script>
+/* inlined from 文件/js/ui.js */
+/* ui.js — 游戏界面与整合 → LP.UI
+ *
+ * 全部 HTML HUD 与面板：底部 dock（金币/星星/任务/建造/设置）、顶部房间标签、
+ * 左上房间信息、任务清单、建造菜单、客人信息卡、设置（含语言切换）、提示气泡。
+ * 所有文案经 LP.I18N 翻译（默认简体中文，可切换 English / 日本語 / 한국어）。
+ */
+(function () {
+  "use strict";
+  const LP = (window.LinePup = window.LinePup || {});
+  const I = LP.I18N;
+  const $ = (id) => document.getElementById(id);
+
+  const el = {};
+  let toastTimer = null;
+
+  /* ---------------- 建造菜单 ---------------- */
+  function renderBuildMenu() {
+    const G = LP.Game, grid = el.buildGrid;
+    grid.innerHTML = "";
+    for (const def of G.BUILD_DEFS) {
+      const b = document.createElement("button");
+      b.className = "bitem";
+      b.dataset.id = def.id;
+      b.innerHTML = `<div class="bn">${I.buildName(def.id)}</div><div class="bc"><span class="icoin mini"></span>${def.cost} · ${I.buildDesc(def.id)}</div>`;
+      b.addEventListener("click", () => { LP.audio.click(); G.selectBuild(def.id); });
+      grid.appendChild(b);
+    }
+  }
+
+  /* ---------------- 房间切换标签 ---------------- */
+  function renderRoomTabs() {
+    const box = el.roomBar;
+    box.innerHTML = "";
+    for (const z of LP.Scene.rooms) {
+      const b = document.createElement("button");
+      b.dataset.zone = z.id;
+      b.textContent = I.roomShort(z.id);
+      b.title = I.roomName(z.id);
+      b.addEventListener("click", () => { LP.audio.click(); LP.Game.focusZone(z.id); });
+      box.appendChild(b);
+    }
+  }
+
+  /* ---------------- 语言切换 ---------------- */
+  function renderLangRow() {
+    const row = el.langRow;
+    row.innerHTML = "";
+    for (const l of I.LANGS) {
+      const b = document.createElement("button");
+      b.className = "lang-btn" + (I.getLang() === l.id ? " active" : "");
+      b.textContent = l.label;
+      b.addEventListener("click", () => { LP.audio.click(); I.setLang(l.id); });
+      row.appendChild(b);
+    }
+  }
+
+  /* ---------------- 任务清单 ---------------- */
+  function renderTasks() {
+    const S = LP.Game.state, list = el.taskList;
+    list.innerHTML = "";
+    for (const o of S.objectives) {
+      const row = document.createElement("div");
+      row.className = "task-item" + (o.done ? " done" : "");
+      const pct = Math.min(1, o.cur / o.goal);
+      row.innerHTML =
+        `<span class="box">${o.done ? "✓" : ""}</span>` +
+        `<span class="txt">${I.objText(o.id)}</span>` +
+        (o.done ? "" : `<span class="bar"><i style="width:${Math.round(pct * 100)}%"></i></span>`) +
+        `<span class="num">${o.done ? I.t("done") : Math.min(o.cur, o.goal) + "/" + o.goal}</span>`;
+      list.appendChild(row);
+    }
+    el.taskFoot.textContent = I.t("medalFoot", { n: S.medals });
+  }
+
+  function satStars(pct) {
+    const n = LP.U.clamp(Math.round(pct / 20), 0, 5);
+    return "★★★★★☆☆☆☆☆".slice(5 - n, 10 - n);
+  }
+
+  const UI = {
+    build() {
+      el.overlay = $("overlay");
+      el.topleft = $("topleft");
+      el.dock = $("dock");
+      el.coins = $("dk-coins");
+      el.stars = $("dk-stars");
+      el.zone = $("tl-zone");
+      el.time = $("tl-time");
+      el.sat = $("tl-sat");
+      el.toast = $("toast");
+      el.roomBar = $("roombar");
+      el.taskList = $("task-list");
+      el.taskFoot = $("task-foot");
+      el.buildGrid = $("build-grid");
+      el.langRow = $("lang-row");
+      el.panels = {
+        task: $("panel-task"), build: $("panel-build"),
+        info: $("panel-info"), settings: $("panel-settings"),
+      };
+      el.infoTitle = $("info-title");
+      el.infoBody = $("info-body");
+      el.muteBtn = $("btn-mute");
+      el.report = $("__report");
+
+      $("btn-start").addEventListener("click", () => { LP.audio.click(); LP.Game.startGame(); });
+      $("btn-task").addEventListener("click", () => { LP.audio.click(); UI.togglePanel("task"); });
+      $("btn-build").addEventListener("click", () => { LP.audio.click(); UI.togglePanel("build"); });
+      $("btn-settings").addEventListener("click", () => { LP.audio.click(); UI.togglePanel("settings"); });
+      $("info-close").addEventListener("click", () => { LP.audio.click(); UI.hidePanel("info"); });
+      el.muteBtn.addEventListener("click", () => {
+        LP.audio.muted = !LP.audio.muted;
+        this.syncMute();
+        if (!LP.audio.muted) LP.audio.click();
+        LP.Game.save();
+      });
+      $("btn-reset").addEventListener("click", () => {
+        LP.audio.click();
+        if (window.confirm(I.t("confirmReset"))) LP.Game.resetSave();
+      });
+
+      renderBuildMenu();
+      renderLangRow();
+      this.syncMute();
+      I.apply(document);                 // 应用当前语言到静态文案
+      I.onchange = () => this.refreshAllText();
+    },
+
+    onGameStart() {
+      renderRoomTabs();
+      el.overlay.classList.add("hidden");
+      el.roomBar.classList.remove("hidden");
+      el.topleft.classList.remove("hidden");
+      el.dock.classList.remove("hidden");
+      this.refresh(true);
+    },
+
+    syncMute() { if (el.muteBtn) el.muteBtn.textContent = I.t(LP.audio.muted ? "muteOff" : "muteOn"); },
+
+    /* 语言切换后：重渲染所有可见文案 */
+    refreshAllText() {
+      I.apply(document);
+      this.syncMute();
+      renderBuildMenu();
+      renderLangRow();
+      if (LP.Game && LP.Game.state && LP.Game.state.started) {
+        renderRoomTabs();
+        this.refresh(true);
+      } else {
+        renderTasks();
+      }
+      // 信息卡若开着，随语言刷新
+      if (!el.panels.info.classList.contains("hidden") && this._infoCust) this.showInfo(this._infoCust);
+    },
+
+    refresh(forceTasks) {
+      const S = LP.Game.state;
+      el.coins.textContent = S.coins;
+      el.stars.textContent = S.stars;
+      el.zone.textContent = LP.Game.currentZoneName();
+      el.time.textContent = I.t(LP.Game.periodName());
+      el.sat.textContent = satStars(LP.Game.satisfactionPct());
+      const cur = LP.Game.currentZoneId();
+      for (const b of el.roomBar.children) {
+        const zid = b.dataset.zone;
+        const locked = !S.unlockedZones.includes(zid);
+        b.classList.toggle("locked", locked);
+        b.classList.toggle("active", zid === cur);
+        b.textContent = I.roomShort(zid) + (locked ? I.t("lock") : "");
+      }
+      for (const b of el.buildGrid.children) {
+        const def = LP.Game.BUILD_DEFS.find((d) => d.id === b.dataset.id);
+        b.classList.toggle("poor", S.coins < def.cost);
+        b.classList.toggle("sel", S.buildSel === def.id);
+      }
+      $("btn-build").classList.toggle("active", !!S.buildSel);
+      if (forceTasks || !el.panels.task.classList.contains("hidden")) renderTasks();
+    },
+
+    togglePanel(name) {
+      const p = el.panels[name];
+      if (!p) return;
+      const wasHidden = p.classList.contains("hidden");
+      this.hidePanels();
+      if (wasHidden) {
+        p.classList.remove("hidden");
+        if (name === "task") renderTasks();
+      }
+    },
+    hidePanel(name) { if (el.panels[name]) el.panels[name].classList.add("hidden"); },
+    hidePanels() { for (const k in el.panels) el.panels[k].classList.add("hidden"); },
+    anyPanelOpen() { for (const k in el.panels) if (!el.panels[k].classList.contains("hidden")) return true; return false; },
+
+    showInfo(c) {
+      this._infoCust = c;
+      el.infoTitle.textContent = I.t("guestInfo") + " · " + I.animal(c.type);
+      el.infoBody.innerHTML =
+        `${I.t("species")}：<b>${I.animal(c.type)}</b><br>` +
+        `${I.t("prefTemp")}：<b>${I.temp(c.prefTemp)}</b><br>` +
+        `${I.t("favDrink")}：<b>${I.drink(c.favDrink)}</b><br>` +
+        `${I.t("mood")}：<b>${I.t(c.moodText())}</b>`;
+      this.hidePanels();
+      el.panels.info.classList.remove("hidden");
+    },
+
+    toast(msg, dur) {
+      el.toast.textContent = msg;
+      el.toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.toast.classList.remove("show"), dur || 2200);
+    },
+
+    pointerOverUI() {
+      const inp = LP.input;
+      const e = document.elementFromPoint(inp.sx, inp.sy);
+      return !!(e && e.closest && e.closest("#ui") && !e.closest("#toast") && !e.closest("#__report"));
+    },
+  };
+
+  LP.registerModule("UI", UI);
+})();
+
+</script>
+<script>
+/* inlined from 文件/js/game.js */
+/* game.js — 游戏开发与整合（Agent 6）→ LP.Game
+ *
+ * 游戏状态 + 模拟（客人生成/AI/经济/任务）+ 输入（拖拽入座/建造放置）+ 存档 + 主循环胶水。
+ * 渲染顺序与更新顺序遵循 SPEC §6.4 约定。全部界面文案为简体中文。
+ */
+(function () {
+  "use strict";
+  const LP = (window.LinePup = window.LinePup || {});
+  const U = LP.U, PAL = LP.PAL;
+  const SAVE_KEY = "linepup_save_v2";   // v2：房间制 + 起始 1000 金币
+  const DAY_LEN = 120;                 // 与 FX.dayNightTint 的 120s 周期同步
+  const TILE = 16;
+  const AUTO = location.search.indexOf("auto=1") >= 0;
+  const AUTOSTART = AUTO || location.search.indexOf("build=1") >= 0 || location.search.indexOf("roomtest=1") >= 0 || location.search.indexOf("goroom=") >= 0 || location.search.indexOf("showsettings=1") >= 0;
+
+  /* ---------------- 静态数据 ---------------- */
+  const TEMP_MAP = { cold: "冷", cool: "凉", warm: "温", hot: "热" };
+  const ZONE_SHORT = { entrance: "前台", indoor: "室内", garden: "露天", bigred: "大池", snack: "小吃" };
+  const KIND_BONUS = { wood: 2, stone: 2, big: 4, red: 4, vip: 8 };
+
+  // 建造菜单（cost 金币；bath 类调用 Scene.addBath，prop 类调用 Scene.addProp）
+  const BUILD_DEFS = [
+    { id: "wood",   name: "木盆浴",     cost: 80,  desc: "温汤·3位", kind: "bath", bathKind: "wood",  temp: "温", seats: 3, w: 96, h: 80 },
+    { id: "stone",  name: "石泉",       cost: 120, desc: "温汤·3位", kind: "bath", bathKind: "stone", temp: "温", seats: 3, rx: 42, ry: 36 },
+    { id: "vend",   name: "自动售货机", cost: 60,  desc: "卖饮料",   kind: "prop", ptype: "vend", color: "blue", fw: 30, fh: 46, shop: true, solid: true },
+    { id: "snack",  name: "小吃摊",     cost: 100, desc: "卖小吃",   kind: "prop", ptype: "snack", fw: 64, fh: 50, shop: true, solid: true },
+    { id: "towel",  name: "毛巾架",     cost: 40,  desc: "加人气",   kind: "prop", ptype: "towelrack", fw: 34, fh: 42, solid: true },
+    { id: "plant",  name: "绿植",       cost: 25,  desc: "加人气",   kind: "prop", ptype: "plant", fw: 22, fh: 30, solid: true },
+    { id: "lantern",name: "灯笼",       cost: 30,  desc: "加人气",   kind: "prop", ptype: "lantern", fw: 12, fh: 20, solid: false },
+  ];
+
+  const OBJ_DEFS = [
+    { id: "serve", text: "接待 5 位客人",       goal: 5,   stat: "served",       stars: 2 },
+    { id: "earn",  text: "累计赚取 200 金币",   goal: 200, stat: "earned",       stars: 3 },
+    { id: "build", text: "建造 1 座温泉",       goal: 1,   stat: "builtBaths",   stars: 3 },
+    { id: "happy", text: "让 3 位客人满意离开", goal: 3,   stat: "happyExits",   stars: 4 },
+    { id: "pref",  text: "3 位客人泡到心仪温度", goal: 3,  stat: "prefSoaks",    stars: 4 },
+    { id: "zone",  text: "解锁 1 个新区域",     goal: 1,   stat: "zonesUnlocked", stars: 5 },
+  ];
+
+  const UNLOCKS = [           // 奖章门槛 → 解锁区域
+    { medals: 3, zone: "bigred", name: "大池·红汤" },
+    { medals: 5, zone: "snack",  name: "小吃·售货" },
+  ];
+
+  /* ---------------- 状态 ---------------- */
+  let cid = 0, bid = 100;
+  const state = {
+    started: false, paused: false,
+    coins: 1000, stars: 0, medals: 0,          // 起始 1000 金币，足够畅玩所有购买
+    time: 40,                                  // 秒；40/120 ≈ 白昼
+    customers: [], staff: [], shops: [],
+    roomCustomers: {},                         // 各房间客人列表（state.customers=当前房间）
+    drag: null, buildSel: null,
+    unlockedZones: ["entrance", "indoor", "garden"],
+    objectives: [], built: [],
+    stats: { served: 0, earned: 0, builtBaths: 0, happyExits: 0, prefSoaks: 0, zonesUnlocked: 0, exits: 0, soaked: 0 },
+    errors: [],
+    spawnT: 2, uiT: 0, saveT: 8,
+  };
+  const rnd = U.rng((Date.now() & 0x7fffffff) || 7);
+
+  function freshObjectives() { return OBJ_DEFS.map((o) => ({ id: o.id, text: o.text, goal: o.goal, stat: o.stat, stars: o.stars, cur: 0, done: false })); }
+
+  /* ---------------- 客人 ---------------- */
+  function prefOf(type) { const t = LP.Characters.types[type]; return TEMP_MAP[t && t.temp] || "温"; }
+  function drinkOf(type) { const t = LP.Characters.types[type]; return (t && t.drink) || "温泉水"; }
+
+  function makeCustomer(type, x, y) {
+    const c = {
+      id: ++cid, type: type,
+      prefTemp: prefOf(type), favDrink: drinkOf(type),
+      x: x, y: y, dir: 1,
+      state: "enter", target: null,
+      sat: 0, need: 6 + rnd() * 3, speed: 34 + rnd() * 18,
+      timer: 0.6 + rnd() * 1.5, bobSeed: rnd() * 100,
+      bathId: null, seat: null, shop: null,
+      matched: false, emoteT: 0, steamT: 0.3 + rnd() * 0.5,
+      bubble: null, bubbleT: 0,
+      moodText() {
+        switch (this.state) {
+          case "soak": return this.matched ? "mood_soakMatch" : "mood_soak";
+          case "toBath": return "mood_toBath";
+          case "toShop": return "mood_toShop";
+          case "leave": return this.happy ? "mood_leaveHappy" : "mood_leave";
+          default: return "mood_wander";
+        }
+      },
+    };
+    return c;
+  }
+
+  function spawnCustomer(x, y) {
+    const list = LP.Characters.list;
+    const pool = [];
+    for (const t of list) pool.push(t);
+    pool.push("white", "brown"); // 两位主角出镜率更高
+    const type = pool[(rnd() * pool.length) | 0];
+    const e = LP.Scene.entrance;
+    const c = makeCustomer(type, x == null ? e.x + (rnd() * 40 - 20) : x, y == null ? e.y + (rnd() * 16 - 8) : y);
+    c.room = LP.Scene.activeId;
+    c.target = wanderTarget(c);
+    state.customers.push(c);
+    state.stats.served++;
+    return c;
+  }
+
+  function wanderTarget(c) {
+    // 在当前房间内挑一个可落脚点（房间坐标统一为 0..480 × 0..300）
+    for (let tries = 0; tries < 16; tries++) {
+      const x = 24 + rnd() * (480 - 48);
+      const y = 78 + rnd() * (286 - 78);
+      if (LP.Scene.tileAt(x, y).walkable) return { x: Math.round(x), y: Math.round(y) };
+    }
+    return { x: LP.Scene.entrance.x, y: LP.Scene.entrance.y - 30 };
+  }
+
+  function walkStep(c, dt) {
+    const t = c.target;
+    if (!t) return true;
+    const dx = t.x - c.x, dy = t.y - c.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 2.2) return true;
+    const s = Math.min(d, c.speed * dt);
+    c.x += (dx / d) * s; c.y += (dy / d) * s;
+    if (Math.abs(dx) > 1) c.dir = dx < 0 ? -1 : 1;
+    c.moving = true;
+    return false;
+  }
+
+  function freeSeats() {
+    let n = 0;
+    for (const b of LP.Scene.baths) for (const s of b.seats) if (!s.taken) n++;
+    return n;
+  }
+
+  function pickBathFor(c) {
+    // 优先心仪温度、其次最近的空位池
+    let best = null, bestScore = -1e9;
+    for (const b of LP.Scene.baths) {
+      if (!LP.Scene.seatAt(b.id)) continue;
+      let score = 200 - U.dist(c.x, c.y, b.x + b.w / 2, b.y + b.h / 2) * 0.3;
+      if (b.temp === c.prefTemp) score += 260;
+      if (score > bestScore) { bestScore = score; best = b; }
+    }
+    return best;
+  }
+
+  function seatCustomer(c, b) {
+    const seat = LP.Scene.occupySeat(b.id);
+    if (!seat) return false;
+    c.bathId = b.id; c.seat = seat;
+    c.target = { x: seat.x, y: seat.y };
+    c.state = "toBath";
+    c.matched = b.temp === c.prefTemp;
+    if (c.matched) state.stats.prefSoaks++;
+    return true;
+  }
+
+  function finishSoak(c) {
+    const b = LP.Scene.bathById(c.bathId);
+    const base = 10 + (KIND_BONUS[b ? b.kind : "wood"] || 2);
+    const matched = c.matched;
+    const pay = matched ? Math.round(base * 1.5) : Math.round(base * 0.8);
+    addCoins(pay, c.x, c.y - 18);
+    state.stats.soaked++;
+    c.sat = 1; c.emoteT = 1.0;
+    if (matched) {
+      state.stars++;
+      state.stats.happyExits++; // 计入“满意”候选（离开时结算为满意离开）
+      c.happy = true;
+      LP.FX.hearts(c.x, c.y - 20);
+      LP.audio.happy();
+      c.bubble = "♥"; c.bubbleT = 2.5;
+    } else {
+      c.happy = false;
+    }
+    LP.Scene.freeSeat(c.bathId, c.seat);
+    c.seat = null; c.bathId = null;
+    // 泡完去买饮料？
+    if (state.shops.length && rnd() < 0.65) {
+      const shop = state.shops[(rnd() * state.shops.length) | 0];
+      c.shop = shop;
+      c.target = { x: shop.x, y: shop.y };
+      c.state = "toShop";
+    } else {
+      goLeave(c);
+    }
+  }
+
+  function goLeave(c) {
+    c.state = "leave";
+    c.target = { x: LP.Scene.entrance.x + (rnd() * 20 - 10), y: LP.Scene.entrance.y };
+  }
+
+  function addCoins(n, x, y) {
+    state.coins += n;
+    state.stats.earned += n;
+    if (x != null) LP.FX.coinPop(x, y, Math.min(5, Math.max(2, Math.round(n / 6))));
+    LP.audio.coin();
+  }
+
+  function updateCustomer(c, dt) {
+    c.moving = false;
+    if (c.emoteT > 0) c.emoteT -= dt;
+    if (c.bubbleT > 0) { c.bubbleT -= dt; if (c.bubbleT <= 0) c.bubble = null; }
+
+    switch (c.state) {
+      case "enter":
+        if (walkStep(c, dt)) { c.state = "wander"; c.timer = 0.8 + rnd() * 1.6; }
+        break;
+
+      case "wander": {
+        const arrived = walkStep(c, dt);
+        c.timer -= dt;
+        if (c.timer <= 0) {
+          c.timer = 1.4 + rnd() * 2.2;
+          const b = pickBathFor(c);
+          // 有空位时大概率主动入座；心仪池更积极
+          if (b && (b.temp === c.prefTemp || rnd() < 0.55)) {
+            seatCustomer(c, b);
+          } else {
+            c.target = wanderTarget(c);
+            if (!b && !c.bubble && rnd() < 0.5) { c.bubble = "？"; c.bubbleT = 2.2; }
+          }
+        } else if (arrived && rnd() < 0.01) {
+          c.target = wanderTarget(c);
+        }
+        break;
+      }
+
+      case "toBath":
+        if (walkStep(c, dt)) {
+          c.state = "soak";
+          c.x = c.seat.x; c.y = c.seat.y;
+          c.sat = 0; c.steamT = 0.2;
+          LP.FX.splash(c.x, c.y - 2);
+        }
+        break;
+
+      case "soak":
+        c.sat = Math.min(1, c.sat + dt / c.need);
+        c.steamT -= dt;
+        if (c.steamT <= 0) { LP.FX.steam(c.x + (rnd() * 8 - 4), c.y - 16); c.steamT = 0.45 + rnd() * 0.5; }
+        if (rnd() < dt * 0.5) LP.FX.bubble(c.x + (rnd() * 10 - 5), c.y - 4);
+        if (c.sat >= 1) finishSoak(c);
+        break;
+
+      case "toShop":
+        if (walkStep(c, dt)) { c.state = "shop"; c.timer = 1.1; }
+        break;
+
+      case "shop":
+        c.timer -= dt;
+        if (c.timer <= 0) {
+          const fav = c.shop && c.shop.fav === c.favDrink;
+          const pay = fav ? 9 : 6;
+          addCoins(pay, c.x, c.y - 18);
+          if (fav) { LP.FX.hearts(c.x, c.y - 20); c.happy = true; }
+          goLeave(c);
+        }
+        break;
+
+      case "leave":
+        if (walkStep(c, dt)) {
+          c.dead = true;
+          state.stats.exits++;
+          LP.FX.hearts(c.x, c.y - 16);
+          LP.audio.happy();
+        }
+        break;
+
+      case "drag": break; // 由输入逻辑直接摆位
+    }
+  }
+
+  // 轻微分离：站着的客人互不重叠
+  function separate(dt) {
+    const a = state.customers;
+    for (let i = 0; i < a.length; i++) {
+      const c = a[i];
+      if (c.state === "soak" || c.state === "drag") continue;
+      for (let j = i + 1; j < a.length; j++) {
+        const d = a[j];
+        if (d.state === "soak" || d.state === "drag") continue;
+        const dx = d.x - c.x, dy = d.y - c.y;
+        const dd = dx * dx + dy * dy;
+        if (dd > 0 && dd < 100) {
+          const dist = Math.sqrt(dd), push = (10 - dist) * 0.5 * dt * 6;
+          const nx = dx / dist, ny = dy / dist;
+          c.x -= nx * push; c.y -= ny * push;
+          d.x += nx * push; d.y += ny * push;
+        }
+      }
+    }
+  }
+
+  /* ---------------- 员工吉祥物（在前台大厅看店） ---------------- */
+  function spawnStaff() {
+    state.staff = [
+      { type: "white", x: 96, y: 132, dir: 1, heartT: 3 + rnd() * 3, name: "小白", room: "entrance" },
+      { type: "brown", x: 128, y: 132, dir: -1, heartT: 6 + rnd() * 3, name: "小金毛", room: "entrance" },
+    ];
+  }
+
+  function updateStaff(dt) {
+    for (const s of state.staff) {
+      if (s.room !== LP.Scene.activeId) continue; // 只在当前房间活动
+      s.heartT -= dt;
+      if (s.heartT <= 0) {
+        s.heartT = 5 + rnd() * 5;
+        LP.FX.hearts(s.x, s.y - 24);
+      }
+    }
+  }
+
+  /* ---------------- 店铺（售货机/小吃摊） ---------------- */
+  function rescanShops() {
+    state.shops = [];
+    const drinks = ["牛奶", "蜂蜜茶", "小鱼汤", "汽水", "果汁", "抹茶"];
+    let k = 0;
+    for (const p of LP.Scene.props) {
+      if (p.type !== "vend" && p.type !== "snack") continue;
+      const fw = p.type === "snack" ? 64 : 30, fh = p.type === "snack" ? 50 : 46;
+      state.shops.push({
+        x: Math.round(p.x + fw / 2), y: Math.round(p.y + fh + 10),
+        fav: drinks[(k++) % drinks.length],
+        kind: p.type,
+      });
+    }
+  }
+
+  /* ---------------- 生成节奏 ---------------- */
+  function updateSpawn(dt) {
+    state.spawnT -= dt;
+    if (state.spawnT > 0) return;
+    const free = freeSeats();
+    const maxC = Math.min(14, 4 + free);
+    if (free > 0 && state.customers.length < maxC) {
+      spawnCustomer();
+      if (rnd() < 0.25 && state.customers.length < maxC) spawnCustomer(); // 偶尔结伴而来
+    }
+    // 空位越多来得越勤；装饰越多（人气）也略快
+    const appeal = Math.min(2, state.built.length * 0.15);
+    state.spawnT = U.clamp(5.5 - free * 0.22 - appeal, 2.2, 6.5) + rnd() * 1.5;
+  }
+
+  /* ---------------- 任务 / 奖章 / 解锁 ---------------- */
+  function checkObjectives() {
+    let changed = false;
+    for (const o of state.objectives) {
+      if (o.done) continue;
+      o.cur = state.stats[o.stat] || 0;
+      if (o.cur >= o.goal) {
+        o.done = true;
+        state.stars += o.stars;
+        state.medals++;
+        changed = true;
+        LP.FX.confetti();
+        LP.CameraRig.shake(5);
+        LP.audio.happy();
+        LP.UI.toast(LP.I18N.t("taskDone", { text: LP.I18N.objText(o.id), stars: o.stars }), 2800);
+      }
+    }
+    // 奖章门槛 → 解锁新区域
+    for (const u of UNLOCKS) {
+      if (state.medals >= u.medals && !state.unlockedZones.includes(u.zone)) {
+        state.unlockedZones.push(u.zone);
+        state.stats.zonesUnlocked++;
+        changed = true;
+        LP.FX.confetti();
+        LP.CameraRig.shake(6);
+        LP.UI.toast(LP.I18N.t("newRoom", { name: LP.I18N.roomName(u.zone) }), 3000);
+        focusZone(u.zone);
+      }
+    }
+    if (changed) { state.saveT = 0; }
+  }
+
+  /* ---------------- 输入：拖拽入座 ---------------- */
+  function customerAt(wx, wy) {
+    let best = null, by = -1e9;
+    for (const c of state.customers) {
+      if (c.state === "soak" || c.state === "drag" || c.dead) continue;
+      if (Math.abs(wx - c.x) <= 11 && wy >= c.y - 26 && wy <= c.y + 5) {
+        if (c.y > by) { by = c.y; best = c; }
+      }
+    }
+    return best;
+  }
+
+  function bathAt(wx, wy) {
+    for (const b of LP.Scene.baths) {
+      let inside;
+      if (b.kind === "stone") {
+        const dx = (wx - b.cx) / (b.rx + 6), dy = (wy - b.cy) / (b.ry + 6);
+        inside = dx * dx + dy * dy <= 1;
+      } else {
+        inside = wx >= b.x - 4 && wx <= b.x + b.w + 4 && wy >= b.y - 4 && wy <= b.y + b.h + 4;
+      }
+      if (inside) return b;
+    }
+    return null;
+  }
+
+  function pickup(c) {
+    state.drag = { cust: c, prev: c.state, moved: false };
+    c.state = "drag";
+    c.target = null;
+    LP.FX.ring(c.x, c.y - 6, PAL.white);
+    LP.audio.click();
+  }
+
+  function dropCustomer() {
+    const d = state.drag; if (!d) return;
+    const c = d.cust, inp = LP.input;
+    state.drag = null;
+    if (!d.moved && !inp.dragged) {
+      // 轻点 = 查看客人信息
+      c.state = d.prev === "drag" ? "wander" : d.prev;
+      if (c.state === "wander" || c.state === "enter") { c.timer = 0.5; c.target = wanderTarget(c); }
+      LP.UI.showInfo(c);
+      return;
+    }
+    const b = bathAt(inp.wx, inp.wy);
+    if (b && LP.Scene.seatAt(b.id)) {
+      seatCustomer(c, b);
+      LP.FX.ring(c.x, c.y - 6, PAL.coin);
+      LP.FX.splash(c.x, c.y - 2);
+      LP.audio.place();
+      LP.UI.toast(b.temp === c.prefTemp ? LP.I18N.t("perfect") : LP.I18N.t("seated"), 1200);
+    } else {
+      c.state = "wander";
+      c.timer = 0.4 + rnd();
+      c.target = wanderTarget(c);
+      LP.FX.ring(c.x, c.y - 6, PAL.stoneMid);
+      if (b) LP.UI.toast(LP.I18N.t("full"), 1200);
+    }
+  }
+
+  /* ---------------- 输入：建造放置 ---------------- */
+  function selectBuild(id) {
+    state.buildSel = (state.buildSel === id) ? null : id;
+    if (state.buildSel) {
+      const def = BUILD_DEFS.find((d) => d.id === id);
+      LP.UI.toast(LP.I18N.t("placeHow", { name: LP.I18N.buildName(def.id) }), 2000);
+    }
+    LP.UI.refresh();
+  }
+
+  function cancelBuild() {
+    if (!state.buildSel) return;
+    state.buildSel = null;
+    LP.UI.toast(LP.I18N.t("cancelBuild"), 1000);
+    LP.UI.refresh();
+  }
+
+  function placeValid(def, tx, ty) {
+    if (def.kind === "bath") {
+      const w = def.bathKind === "stone" ? def.rx * 2 : def.w;
+      const h = def.bathKind === "stone" ? def.ry * 2 : def.h;
+      const pts = [[tx, ty], [tx - w / 2 + 6, ty - h / 2 + 6], [tx + w / 2 - 6, ty - h / 2 + 6],
+                   [tx - w / 2 + 6, ty + h / 2 - 6], [tx + w / 2 - 6, ty + h / 2 - 6]];
+      for (const p of pts) { if (!LP.Scene.tileAt(p[0], p[1]).buildable) return false; }
+      return true;
+    }
+    return LP.Scene.tileAt(tx, ty).buildable;
+  }
+
+  function tryPlace(wx, wy) {
+    const def = BUILD_DEFS.find((d) => d.id === state.buildSel);
+    if (!def) return;
+    const tx = Math.floor(wx / TILE) * TILE + TILE / 2;
+    const ty = Math.floor(wy / TILE) * TILE + TILE / 2;
+    if (state.coins < def.cost) { LP.UI.toast(LP.I18N.t("noCoins"), 1400); LP.audio.bad(); return; }
+    if (!placeValid(def, tx, ty)) { LP.UI.toast(LP.I18N.t("cantBuild"), 1200); LP.audio.bad(); return; }
+
+    state.coins -= def.cost;
+    LP.audio.place();
+    LP.FX.sparkle(tx, ty);
+    LP.FX.ring(tx, ty, PAL.coin);
+    LP.CameraRig.shake(2);
+
+    if (def.kind === "bath") {
+      let cfg;
+      if (def.bathKind === "stone") {
+        cfg = { id: "bx" + (++bid), kind: "stone", cx: tx, cy: ty, rx: def.rx, ry: def.ry, temp: def.temp, n: def.seats };
+      } else {
+        cfg = { id: "bx" + (++bid), kind: def.bathKind, x: Math.round(tx - def.w / 2), y: Math.round(ty - def.h / 2), w: def.w, h: def.h, temp: def.temp, n: def.seats };
+      }
+      LP.Scene.addBath(cfg);
+      state.stats.builtBaths++;
+      LP.UI.toast(LP.I18N.t("built", { name: LP.I18N.buildName(def.id), seats: def.seats }), 1800);
+    } else {
+      const p = { type: def.ptype, x: Math.round(tx - def.fw / 2), y: Math.round(ty - def.fh * 0.72), solid: !!def.solid };
+      if (def.color) p.color = def.color;
+      LP.Scene.addProp(p);
+      if (def.shop) rescanShops();
+      LP.UI.toast(LP.I18N.t("placed", { name: LP.I18N.buildName(def.id) }), 1500);
+    }
+    state.built.push({ def: def.id, x: tx, y: ty, room: LP.Scene.activeId });
+    state.saveT = 0;
+    LP.UI.refresh(true);
+  }
+
+  /* ---------------- 存档 ---------------- */
+  function save() {
+    if (!state.started) return;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify({
+        coins: state.coins, stars: state.stars, medals: state.medals, time: state.time,
+        muted: LP.audio.muted,
+        unlockedZones: state.unlockedZones,
+        built: state.built,
+        obj: state.objectives.map((o) => ({ cur: o.cur, done: o.done })),
+        stats: state.stats,
+      }));
+    } catch (e) {}
+  }
+
+  function applySave() {
+    let raw;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { return; }
+    if (!raw) return;
+    let s;
+    try { s = JSON.parse(raw); } catch (e) { return; }
+    if (!s) return;
+    state.coins = s.coins | 0;
+    state.stars = s.stars | 0;
+    state.medals = s.medals | 0;
+    state.time = typeof s.time === "number" ? s.time : 40;
+    LP.audio.muted = !!s.muted;
+    if (Array.isArray(s.unlockedZones)) state.unlockedZones = s.unlockedZones.slice();
+    if (s.stats) Object.assign(state.stats, s.stats);
+    // 重建已放置设施
+    if (Array.isArray(s.built)) {
+      for (const b of s.built) {
+        const def = BUILD_DEFS.find((d) => d.id === b.def);
+        if (!def) continue;
+        const ri = LP.Scene.roomIndexOf(b.room || "indoor");   // 设施放回各自房间
+        if (ri >= 0) LP.Scene.setRoom(ri);
+        if (def.kind === "bath") {
+          const cfg = def.bathKind === "stone"
+            ? { id: "bx" + (++bid), kind: "stone", cx: b.x, cy: b.y, rx: def.rx, ry: def.ry, temp: def.temp, n: def.seats }
+            : { id: "bx" + (++bid), kind: def.bathKind, x: Math.round(b.x - def.w / 2), y: Math.round(b.y - def.h / 2), w: def.w, h: def.h, temp: def.temp, n: def.seats };
+          LP.Scene.addBath(cfg);
+        } else {
+          const p = { type: def.ptype, x: Math.round(b.x - def.fw / 2), y: Math.round(b.y - def.fh * 0.72), solid: !!def.solid };
+          if (def.color) p.color = def.color;
+          LP.Scene.addProp(p);
+        }
+        state.built.push({ def: def.id, x: b.x, y: b.y, room: b.room || "indoor" });
+      }
+    }
+    // 任务进度
+    state.objectives = freshObjectives();
+    if (Array.isArray(s.obj)) {
+      for (let i = 0; i < state.objectives.length && i < s.obj.length; i++) {
+        state.objectives[i].cur = s.obj[i].cur | 0;
+        state.objectives[i].done = !!s.obj[i].done;
+      }
+    }
+  }
+
+  function resetSave() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    location.reload();
+  }
+
+  /* ---------------- 开始营业 ---------------- */
+  function startGame() {
+    if (state.started) return;
+    try { LP.audio.ensure(); if (LP.audio.ctx && LP.audio.ctx.state === "suspended") LP.audio.ctx.resume(); } catch (e) {}
+    LP.Scene.build();
+    state.objectives = freshObjectives();
+    applySave();
+    LP.Scene.setRoom(0);                 // 确保回到初始房间（applySave 可能临时切换过）
+    rescanShops();
+    spawnStaff();
+    state.roomCustomers[LP.Scene.activeId] = state.customers; // 初始房间客人容器
+    LP.CameraRig.resetView();            // 整房铺满、居中
+    state.started = true;
+    LP.UI.onGameStart();
+    LP.UI.syncMute();
+    LP.engine.start();
+    LP.UI.toast(LP.I18N.t("open"), 2600);
+    if (AUTO) runAutoplay();
+    if (location.search.indexOf("build=1") >= 0) runBuildDemo();
+    if (location.search.indexOf("roomtest=1") >= 0) runRoomTest();
+    if (location.search.indexOf("showsettings=1") >= 0) setTimeout(() => LP.UI.togglePanel("settings"), 500);
+    // 调试：?goroom=<id> 直接解锁并跳到指定房间（自检用）
+    const gr = location.search.match(/goroom=(\w+)/);
+    if (gr) setTimeout(() => {
+      state.unlockedZones = LP.Scene.rooms.map((r) => r.id);
+      const ri = LP.Scene.roomIndexOf(gr[1]);
+      if (ri >= 0) { LP.Scene.setRoom(ri); LP.CameraRig.resetView(); rescanShops(); for (let i = 0; i < 4; i++) spawnCustomer(); }
+      const zm = location.search.match(/[?&]z=([0-9.]+)/);
+      if (zm) LP.CameraRig.zoomTo(parseFloat(zm[1]), false);
+    }, 400);
+  }
+
+  /* ---------------- 时段 / 区域显示 ---------------- */
+  function periodName() {
+    const p = (((state.time % DAY_LEN) + DAY_LEN) % DAY_LEN) / DAY_LEN;
+    if (p < 0.14) return "period_morning";
+    if (p < 0.45) return "period_day";
+    if (p < 0.68) return "period_dusk";
+    return "period_night";
+  }
+  function currentZoneId() { return LP.Scene.activeId; }
+  function currentZoneName() {
+    const r = LP.Scene.rooms[LP.Scene.roomIndex];
+    return r ? LP.I18N.roomName(r.id) : "";
+  }
+  function satisfactionPct() {
+    const e = state.stats.exits;
+    if (!e) return 100;
+    return Math.round((state.stats.happyExits / e) * 100);
+  }
+  // 切换房间（淡入淡出转场，画面最暗时交换房间数据与客人列表）
+  function focusZone(id) {
+    if (!state.unlockedZones.includes(id)) {
+      const u = UNLOCKS.find((k) => k.zone === id);
+      LP.UI.toast(LP.I18N.t("lockedRoom", { n: u ? u.medals : "?" }), 1800);
+      LP.audio.bad();
+      return;
+    }
+    const idx = LP.Scene.roomIndexOf(id);
+    if (idx < 0) return;
+    if (idx === LP.Scene.roomIndex) { LP.CameraRig.resetView(); return; }
+    const def = LP.Scene.rooms[idx];
+    const prevId = LP.Scene.activeId;
+    LP.CameraRig.roomTransition(LP.I18N.roomName(def.id), () => {
+      state.roomCustomers[prevId] = state.customers;       // 暂存当前房间客人
+      state.drag = null; state.buildSel = null;
+      LP.Scene.setRoom(idx);
+      state.customers = state.roomCustomers[id] || (state.roomCustomers[id] = []);
+      LP.CameraRig.resetView();
+      rescanShops();
+      if (state.customers.length < 3) { for (let i = 0; i < 3; i++) spawnCustomer(); } // 补位，显得热闹
+      LP.UI.refresh(true);
+    });
+  }
+
+  /* ---------------- 主循环：更新 ---------------- */
+  function update(dt) {
+    if (!state.started) return;
+    const inp = LP.input;
+    const overUI = LP.UI.pointerOverUI();
+    const draggingAnimal = !!state.drag;
+    const onCustomer = customerAt(inp.wx, inp.wy);
+    const onEmptyFloor = !state.buildSel && !onCustomer && LP.Scene.tileAt(inp.wx, inp.wy).walkable;
+
+    LP.CameraRig.update(dt, {
+      panEnabled: !draggingAnimal && onEmptyFloor && !overUI,
+      zoomEnabled: !overUI,
+    });
+
+    if (inp.pressed("Space")) { state.paused = !state.paused; LP.UI.toast(state.paused ? LP.I18N.t("paused") : LP.I18N.t("resume"), 900); }
+    if (state.paused) return;
+
+    // —— 建造模式输入 ——
+    if (state.buildSel) {
+      if (inp.pressed("Escape")) cancelBuild();
+      else if (inp.justUp && !inp.dragged && !overUI) tryPlace(inp.wx, inp.wy);
+    } else {
+      // —— 拖拽客人 ——
+      if (!state.drag && inp.justDown && !overUI && onCustomer) pickup(onCustomer);
+      if (state.drag) {
+        const c = state.drag.cust;
+        c.x = inp.wx; c.y = inp.wy + 6;
+        if (inp.dragged) state.drag.moved = true;
+        if (inp.justUp) dropCustomer();
+      }
+    }
+
+    // —— 模拟 ——
+    state.time += dt;
+    updateSpawn(dt);
+    for (const c of state.customers) updateCustomer(c, dt);
+    separate(dt);
+    state.customers = state.customers.filter((c) => !c.dead);
+    updateStaff(dt);
+    checkObjectives();
+
+    // —— 节流刷新 HUD / 存档 ——
+    state.uiT -= dt;
+    if (state.uiT <= 0) { state.uiT = 0.25; LP.UI.refresh(); }
+    state.saveT -= dt;
+    if (state.saveT <= 0) { state.saveT = 10; save(); }
+  }
+
+  /* ---------------- 主循环：渲染 ---------------- */
+  function drawSatBar(ctx, c) {
+    const w = 16, h = 3, x = Math.round(c.x - w / 2), y = Math.round(c.y - 30);
+    ctx.fillStyle = PAL.ink; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = PAL.uiPanel; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = c.matched ? PAL.heart : PAL.waterIn;
+    ctx.fillRect(x, y, Math.round(w * c.sat), h);
+  }
+
+  function drawBubble(ctx, c) {
+    if (!c.bubble) return;
+    const x = Math.round(c.x), y = Math.round(c.y - 34);
+    ctx.fillStyle = PAL.ink; ctx.fillRect(x - 7, y - 7, 14, 12);
+    ctx.fillStyle = PAL.white; ctx.fillRect(x - 6, y - 6, 12, 10);
+    ctx.fillRect(x - 2, y + 4, 4, 2);
+    ctx.fillStyle = c.bubble === "♥" ? PAL.heart : PAL.uiBrown;
+    ctx.font = "9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(c.bubble, x, y + 2);
+  }
+
+  function drawBathHighlight(ctx, b, hot) {
+    const pulse = 0.55 + 0.45 * Math.sin(state.time * 6);
+    ctx.save();
+    ctx.globalAlpha = hot ? 0.95 : 0.45 + pulse * 0.35;
+    ctx.strokeStyle = hot ? PAL.coin : PAL.white;
+    ctx.lineWidth = hot ? 2 : 1;
+    if (b.kind === "stone") {
+      ctx.beginPath();
+      ctx.ellipse(b.cx, b.cy, b.rx + 3, b.ry + 3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.strokeRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6);
+    }
+    ctx.restore();
+  }
+
+  function drawBuildGhost(ctx) {
+    const def = BUILD_DEFS.find((d) => d.id === state.buildSel);
+    if (!def) return;
+    const inp = LP.input;
+    const tx = Math.floor(inp.wx / TILE) * TILE + TILE / 2;
+    const ty = Math.floor(inp.wy / TILE) * TILE + TILE / 2;
+    const ok = state.coins >= def.cost && placeValid(def, tx, ty);
+    const col = ok ? PAL.vendGreen : PAL.vendRed;
+    let w, h;
+    if (def.kind === "bath") { w = def.bathKind === "stone" ? def.rx * 2 : def.w; h = def.bathKind === "stone" ? def.ry * 2 : def.h; }
+    else { w = def.fw; h = def.fh; }
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(tx - w / 2), Math.round(ty - h / 2), w, h);
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(tx - w / 2) + 0.5, Math.round(ty - h / 2) + 0.5, w, h);
+    ctx.restore();
+  }
+
+  function render(ctx) {
+    if (!state.started) return;
+    const t = state.time;
+    LP.inWorld(ctx, () => {
+      LP.Scene.renderGround(ctx);
+      LP.Scene.renderProps(ctx);
+      LP.Scene.renderBathsBack(ctx);
+      // 4. 泡汤中的客人（脚在座位处）
+      for (const c of state.customers) {
+        if (c.state !== "soak") continue;
+        LP.Characters.draw(ctx, c.type, "soak", t, c.x, c.y, { dir: c.dir, towel: true, bobSeed: c.bobSeed });
+      }
+      LP.Scene.renderBathsFront(ctx, t);
+      // 6. 站立/行走客人 + 员工（按 y 排序）
+      const drawList = [];
+      for (const c of state.customers) if (c.state !== "soak") drawList.push(c);
+      for (const s of state.staff) if (s.room === LP.Scene.activeId) drawList.push(s);
+      drawList.sort((a, b) => a.y - b.y);
+      for (const o of drawList) {
+        if (o.name) { // 员工
+          LP.Characters.draw(ctx, o.type, "sit", t, o.x, o.y, { dir: o.dir, bobSeed: 0 });
+          continue;
+        }
+        const c = o;
+        let anim = "idle";
+        if (c.state === "drag") anim = "drag";
+        else if (c.moving) anim = "walk";
+        else if (c.emoteT > 0) anim = "happy";
+        LP.Characters.draw(ctx, c.type, anim, t, c.x, c.y, {
+          dir: c.dir, towel: false, bobSeed: c.bobSeed,
+          selected: state.drag && state.drag.cust === c,
+        });
+      }
+      // 7. 拖拽预览 / 建造幽灵 / 池子高亮
+      if (state.drag) {
+        const over = bathAt(LP.input.wx, LP.input.wy);
+        for (const b of LP.Scene.baths) {
+          if (!LP.Scene.seatAt(b.id)) continue;
+          drawBathHighlight(ctx, b, over === b);
+        }
+      }
+      if (state.buildSel) drawBuildGhost(ctx);
+      LP.particles.draw(ctx);
+      // 8. 气泡 + 满意度条
+      for (const c of state.customers) {
+        if (c.state === "soak") drawSatBar(ctx, c);
+        drawBubble(ctx, c);
+      }
+    });
+    // 屏幕空间叠层
+    LP.FX.dayNightTint(ctx, LP.engine.VW, LP.engine.VH, t);
+    LP.FX.vignette(ctx, LP.engine.VW, LP.engine.VH);
+    LP.CameraRig.renderOverlay(ctx);
+  }
+
+  /* ---------------- 建造演示（build=1） ---------------- */
+  function runBuildDemo() {
+    setTimeout(() => {
+      LP.UI.togglePanel("build");
+      selectBuild("wood");
+      // 在室内区找一块能放下木盆浴(96x80)的空地
+      let spot = null;
+      outer:
+      for (let y = 80; y < 280; y += TILE) {
+        for (let x = 24; x < 456; x += TILE) {
+          if (placeValid(BUILD_DEFS[0], x + 8, y + 8)) { spot = { x: x + 8, y: y + 8 }; break outer; }
+        }
+      }
+      if (spot) { tryPlace(spot.x, spot.y); }
+    }, 600);
+  }
+
+  /* ---------------- 自动测试（auto=1） ---------------- */
+  function runAutoplay() {
+    const coinsStart = state.coins;
+    state.spawnT = 0.3;
+    // 快速来一波客人
+    setTimeout(() => {
+      for (let i = 0; i < 6; i++) spawnCustomer(LP.Scene.entrance.x + (i - 3) * 14, LP.Scene.entrance.y - 10 - (i % 2) * 12);
+    }, 200);
+    // 强制安排两位直接进心仪温度的池子开泡
+    setTimeout(() => {
+      let seated = 0;
+      for (const c of state.customers) {
+        if (seated >= 2) break;
+        let b = null;
+        for (const bb of LP.Scene.baths) if (bb.temp === c.prefTemp && LP.Scene.seatAt(bb.id)) { b = bb; break; }
+        if (!b) { for (const bb of LP.Scene.baths) if (LP.Scene.seatAt(bb.id)) { b = bb; break; } }
+        if (b && seatCustomer(c, b)) {
+          // 直接落座开泡，缩短等待
+          c.state = "soak"; c.x = c.seat.x; c.y = c.seat.y; c.sat = 0; c.need = 3.5;
+          if (seated === 0) LP.CameraRig.panTo(c.x, c.y - 10, true);
+          seated++;
+        }
+      }
+    }, 700);
+    // 无头浏览器虚拟时间下 rAF 很慢，强制让泡汤客人立刻结算
+    setTimeout(() => {
+      for (const c of state.customers) if (c.state === "soak") { c.sat = 1; finishSoak(c); }
+    }, 3000);
+    setTimeout(() => {
+      for (const c of state.customers) if (c.state === "soak") { c.sat = 1; finishSoak(c); }
+    }, 5500);
+    // 8 秒后写报告
+    setTimeout(() => {
+      const report = {
+        coinsStart: coinsStart,
+        coins: state.coins,
+        customers: state.customers.length,
+        soaked: state.stats.soaked,
+        served: state.stats.served,
+        earned: state.stats.earned,
+        errors: state.errors.slice(),
+        pass: state.errors.length === 0 && state.coins > coinsStart && state.stats.soaked >= 1,
+      };
+      const div = document.getElementById("__report");
+      if (div) { div.classList.remove("hidden"); div.textContent = "自动测试报告\n" + JSON.stringify(report, null, 1); }
+      try { console.log("AUTOREPORT " + JSON.stringify(report)); } catch (e) {}
+    }, 8000);
+  }
+
+  /* ---------------- 房间切换/缩放自检（roomtest=1） ---------------- */
+  function runRoomTest() {
+    const seq = ["indoor", "garden", "entrance"];
+    const seen = [];
+    let idx = 0, phase = 0, t = 0, zoomDone = false, done = false;
+    function finish() {
+      if (done) return; done = true;
+      const report = {
+        seen: seen, finalRoom: LP.Scene.activeId, zoom: LP.camera.zoom,
+        customersHere: state.customers.length, errors: state.errors.slice(),
+        pass: state.errors.length === 0 && seen.join(",") === "indoor,garden,entrance" && LP.Scene.activeId === "entrance" && zoomDone,
+      };
+      const div = document.getElementById("__report");
+      if (div) { div.classList.remove("hidden"); div.textContent = "房间切换自检\n" + JSON.stringify(report, null, 1); }
+      try { console.log("ROOMTEST " + JSON.stringify(report)); } catch (e) {}
+    }
+    // 用与转场同一时钟（游戏 update 循环）驱动，避免无头虚拟时间下采样失真
+    LP.engine.onUpdate(function roomTestDriver(dt) {
+      if (!state.started || done) return;
+      t += dt;
+      if (t < 0.4) return;
+      if (phase === 0) {
+        if (idx < seq.length) { focusZone(seq[idx]); phase = 1; t = 0; }
+        else if (!zoomDone) { LP.CameraRig.zoomTo(1.75, false); zoomDone = true; t = 0; }
+        else finish();
+      } else if (!LP.CameraRig.isTransitioning() && t > 0.2) {
+        seen.push(LP.Scene.activeId); idx++; phase = 0; t = 0;
+      }
+    });
+  }
+
+  /* ---------------- 启动 ---------------- */
+  window.addEventListener("error", (e) => { state.errors.push(String(e.message || e.error || e)); });
+
+  LP.registerModule("Game", {
+    state: state,
+    BUILD_DEFS: BUILD_DEFS,
+    startGame: startGame,
+    selectBuild: selectBuild,
+    cancelBuild: cancelBuild,
+    focusZone: focusZone,
+    save: save,
+    resetSave: resetSave,
+    currentZoneId: currentZoneId,
+    currentZoneName: currentZoneName,
+    periodName: periodName,
+    satisfactionPct: satisfactionPct,
+    spawnCustomer: spawnCustomer,
+    seatCustomer: seatCustomer,
+  });
+
+  LP.engine.boot("game", { roomW: 480, roomH: 300 });
+  LP.UI.build();
+  LP.engine.onUpdate(update);
+  LP.engine.onRender(render);
+  const tip = document.getElementById("load-tip");
+  if (tip) tip.textContent = LP.I18N.t("ready");
+
+  if (AUTOSTART) setTimeout(() => startGame(), 150);
+})();
+
+</script>
+</body>
+</html>

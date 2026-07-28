@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>xxykimik3 游戏厅</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(ellipse at 20% 0%, #1b2a4a 0%, #0a0f1e 60%, #050810 100%);
+    color: #e8ecf4;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 48px 20px 64px;
+  }
+  h1 {
+    font-size: clamp(28px, 5vw, 44px);
+    letter-spacing: 2px;
+    background: linear-gradient(90deg, #6fd3ff, #b78bff, #ff8bb3);
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 8px;
+  }
+  .sub { color: #8a93a8; margin-bottom: 40px; font-size: 14px; letter-spacing: 1px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px; width: 100%; max-width: 960px;
+  }
+  a.card {
+    display: block; text-decoration: none; color: inherit;
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 16px; padding: 26px 24px;
+    transition: transform .18s ease, border-color .18s ease, background .18s ease;
+    position: relative; overflow: hidden;
+  }
+  a.card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(111,211,255,.5);
+    background: rgba(111,211,255,.06);
+  }
+  .emoji { font-size: 34px; margin-bottom: 12px; }
+  .name { font-size: 19px; font-weight: 600; margin-bottom: 6px; }
+  .desc { font-size: 13px; color: #9aa3b5; line-height: 1.5; }
+  .go { position: absolute; right: 20px; bottom: 18px; font-size: 12px; color: #6fd3ff; opacity: 0; transition: opacity .18s; }
+  a.card:hover .go { opacity: 1; }
+  footer { margin-top: 48px; font-size: 12px; color: #555f73; }
+</style>
+</head>
+<body>
+  <h1>xxykimik3 游戏厅</h1>
+  <p class="sub">6 款 HTML 小游戏 · 点开即玩 · 进度保存在本地浏览器</p>
+  <div class="grid">
+    <a class="card" href="./winter.html">
+      <div class="emoji">🔥</div>
+      <div class="name">无尽冬日 · 寒夜熔炉</div>
+      <div class="desc">雪夜求生，守住最后的炉火</div>
+      <div class="go">开始游戏 →</div>
+    </a>
+    <a class="card" href="./adventure.html">
+      <div class="emoji">🗺️</div>
+      <div class="name">探险时光</div>
+      <div class="desc">和伙伴一起踏上冒险旅程</div>
+      <div class="go">开始游戏 →</div>
+    </a>
+    <a class="card" href="./lanxi.html">
+      <div class="emoji">🏘️</div>
+      <div class="name">蓝溪镇</div>
+      <div class="desc">罗小黑战记里的烟火小镇</div>
+      <div class="go">开始游戏 →</div>
+    </a>
+    <a class="card" href="./monument.html">
+      <div class="emoji">🌀</div>
+      <div class="name">纪念碑谷 · Valley Maze</div>
+      <div class="desc">旋转视错觉迷宫，点击地面走到终点</div>
+      <div class="go">开始游戏 →</div>
+    </a>
+    <a class="card" href="./dogspa.html">
+      <div class="emoji">🐶</div>
+      <div class="name">线条小狗 · 动物温泉</div>
+      <div class="desc">像素风温泉经营小店，招待小动物客人</div>
+      <div class="go">开始游戏 →</div>
+    </a>
+    <a class="card" href="./fengming.html">
+      <div class="emoji">⛰️</div>
+      <div class="name">风鸣之境</div>
+      <div class="desc">可交互 3D 开放世界 · 元素冒险</div>
+      <div class="go">开始游戏 →</div>
+    </a>
+  </div>
+  <footer>Deployed with Kimi K3 · GitHub Pages</footer>
+</body>
+</html>

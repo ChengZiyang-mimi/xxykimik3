@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Valley Maze</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+    background: linear-gradient(180deg, #BFE9E5 0%, #F7D9C4 100%);
+    transition: background 1.2s ease;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  /* vignette */
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 5;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(120, 90, 110, 0.18) 100%);
+  }
+
+  /* ---------- top HUD ---------- */
+  #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 10; padding: 18px 22px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    opacity: 0; transition: opacity .6s ease; pointer-events: none; }
+  #hud.show { opacity: 1; }
+  #level-info { text-align: left; color: #6b5560; }
+  #level-name { font-size: 17px; font-weight: 600; letter-spacing: .12em; }
+  #dots { display: flex; gap: 8px; margin-top: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.45);
+    border: 1.5px solid rgba(255,255,255,.7); cursor: pointer; pointer-events: auto;
+    transition: transform .2s, background .3s; }
+  .dot:hover { transform: scale(1.3); }
+  .dot.done { background: #fff; }
+  .dot.current { background: #f08a78; border-color: #f08a78; box-shadow: 0 0 8px rgba(240,138,120,.7); }
+  #hud-btns { display: flex; gap: 10px; pointer-events: auto; }
+  .round-btn {
+    width: 42px; height: 42px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(255,255,255,.32); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    color: #6b5560; font-size: 18px; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 14px rgba(120,90,110,.16); transition: transform .15s, background .2s;
+  }
+  .round-btn:hover { background: rgba(255,255,255,.55); transform: translateY(-1px); }
+  .round-btn:active { transform: scale(.92); }
+
+  /* ---------- bottom controls ---------- */
+  #controls { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; padding-bottom: 26px;
+    opacity: 0; transition: opacity .6s ease; pointer-events: none; }
+  #controls.show { opacity: 1; }
+  #hint {
+    position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 11;
+    max-width: min(480px, 60vw); padding: 9px 18px;
+    background: rgba(255,255,255,.34); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border-radius: 20px; color: #6b5560; font-size: 13.5px; line-height: 1.6; text-align: center;
+    box-shadow: 0 4px 14px rgba(120,90,110,.12); transition: opacity .5s ease;
+  }
+  #hint.dim { opacity: .35; }
+  #rot-btns { display: flex; gap: 26px; pointer-events: auto; }
+  .rot-btn {
+    width: 64px; height: 64px; border-radius: 50%; border: none; cursor: pointer;
+    background: rgba(255,255,255,.42); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: #7a5a68; font-size: 30px; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 6px 20px rgba(120,90,110,.22); transition: transform .15s, background .2s;
+  }
+  .rot-btn:hover { background: rgba(255,255,255,.68); transform: translateY(-2px); }
+  .rot-btn:active { transform: scale(.9); }
+  .rot-btn:disabled { opacity: .4; cursor: default; transform: none; }
+
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(ellipse at 50% 35%, rgba(255,248,240,.55), rgba(240,220,215,.72));
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none; transition: opacity .7s ease;
+  }
+  .overlay.show { opacity: 1; pointer-events: auto; }
+  .overlay h1 {
+    font-size: clamp(34px, 7vw, 58px); font-weight: 300; letter-spacing: .28em;
+    color: #8a6470; text-indent: .28em; margin-bottom: 10px;
+    text-shadow: 0 2px 18px rgba(255,255,255,.8);
+  }
+  .overlay h2 {
+    font-size: clamp(24px, 5vw, 38px); font-weight: 400; letter-spacing: .16em;
+    color: #8a6470; text-indent: .16em; margin-bottom: 14px;
+  }
+  .overlay p.sub { color: #a98a96; font-size: 14px; letter-spacing: .14em; margin-bottom: 34px; }
+  .big-btn {
+    padding: 14px 46px; border-radius: 30px; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #f2a2a0, #f0b98a); color: #fff;
+    font-size: 17px; letter-spacing: .22em; text-indent: .22em; font-weight: 500;
+    box-shadow: 0 8px 26px rgba(240,150,130,.42); transition: transform .18s, box-shadow .2s;
+  }
+  .big-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(240,150,130,.55); }
+  .big-btn:active { transform: scale(.96); }
+  #level-select { display: flex; gap: 14px; margin: 6px 0 34px; flex-wrap: wrap; justify-content: center; }
+  .lv-chip {
+    width: 56px; height: 56px; border-radius: 16px; border: none; cursor: pointer;
+    background: rgba(255,255,255,.55); color: #8a6470; font-size: 20px; font-weight: 600;
+    box-shadow: 0 4px 14px rgba(120,90,110,.14); transition: transform .15s, background .2s;
+    position: relative;
+  }
+  .lv-chip:hover { transform: translateY(-3px); background: rgba(255,255,255,.8); }
+  .lv-chip.done::after { content: '✓'; position: absolute; bottom: 3px; right: 6px; font-size: 10px; color: #e8907e; }
+  .tip-line { color: #b99aa4; font-size: 12.5px; letter-spacing: .1em; margin-top: 26px; }
+
+  #complete-em { font-size: 46px; margin-bottom: 8px; animation: pop .6s ease; }
+  @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+  #fade { position: fixed; inset: 0; z-index: 15; background: #fdf4ee;
+    opacity: 0; pointer-events: none; transition: opacity .45s ease; }
+  #fade.show { opacity: 1; }
+
+  #loaderr { position: fixed; inset: 0; z-index: 99; display: none;
+    align-items: center; justify-content: center; color: #8a6470; font-size: 15px;
+    text-align: center; line-height: 2; padding: 20px; }
+</style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="vignette"></div>
+
+  <div id="hud">
+    <div id="level-info">
+      <div id="level-name"></div>
+      <div id="dots"></div>
+    </div>
+    <div id="hud-btns">
+      <button class="round-btn" id="btn-mute" title="Sound">♪</button>
+      <button class="round-btn" id="btn-restart" title="Restart Level">↺</button>
+      <button class="round-btn" id="btn-menu" title="Menu">≡</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <div id="hint"></div>
+    <div id="rot-btns">
+      <button class="rot-btn" id="btn-rotl" title="Rotate Left (Q)">⟲</button>
+      <button class="rot-btn" id="btn-rotr" title="Rotate Right (E)">⟳</button>
+    </div>
+  </div>
+
+  <div class="overlay show" id="title">
+    <h1>Valley Maze</h1>
+    <p class="sub">AN OPTICAL ILLUSION PUZZLE</p>
+    <div id="level-select"></div>
+    <button class="big-btn" id="btn-start">Begin Journey</button>
+    <p class="tip-line">Click to move · ⟲ ⟳ to rotate · connect paths through illusion</p>
+  </div>
+
+  <div class="overlay" id="complete">
+    <div id="complete-em">✦</div>
+    <h2 id="complete-title">Level Complete</h2>
+    <p class="sub" id="complete-sub"></p>
+    <button class="big-btn" id="btn-next">Next Level</button>
+  </div>
+
+  <div class="overlay" id="finale">
+    <div id="complete-em">❀</div>
+    <h2>You Reached the Summit</h2>
+    <p class="sub">All five illusions solved. The valley is at peace once more.</p>
+    <button class="big-btn" id="btn-replay">Play Again</button>
+  </div>
+
+  <div id="fade"></div>
+  <div id="loaderr">Failed to load the 3D engine (Three.js CDN).<br>Please check your connection and refresh the page.</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>if (!window.THREE) document.write('<script src="https://unpkg.com/three@0.160.0/build/three.min.js"><\/script>');</script>
+  <script>
+/* inlined from levels.js */
+// Valley Maze — level data
+// Coordinates: x right, z forward (screen), y up (cell top height).
+// Movement: 4-direction adjacent cells with height difference <= 1 (stairs auto-generated).
+// links: illusion connections — only passable while the structure is rotated to `rot`
+//   degrees, where a and b visually "snap together" on screen.
+// elevators: moving platforms — crank = click the crank while standing on the platform;
+//   button = platform toggles height when the player steps on the button cell.
+// crows: crow folk patrol back and forth along `path`, blocking the cell they occupy.
+(function (root) {
+  'use strict';
+
+  const LEVELS = [
+    // ============ Level 1: movement + rotation illusion ============
+    {
+      name: 'Level 1 · First Sight',
+      hint: 'Click the ground to move. Rotate the structure with ⟲ ⟳ — at certain angles, broken paths connect through optical illusion.',
+      theme: 0, water: true,
+      cells: [
+        { x: 0, y: 1, z: 0, start: true },
+        { x: 1, y: 1, z: 0 },
+        { x: 2, y: 1, z: 0 },
+        { x: 2, y: 2, z: 1 },
+        { x: 2, y: 2, z: 2 },
+        { x: 1, y: 3, z: 4, goal: true }
+      ],
+      links: [{ a: [2, 2, 2], b: [1, 3, 4], rot: 90 }],
+      elevators: [],
+      crows: [],
+      decor: [
+        { t: 'tower', x: -1, z: 1, h: 4, dome: 'round' },
+        { t: 'tower', x: 3, z: 0, h: 3, dome: 'spire' },
+        { t: 'tower', x: 0, z: 3, h: 5, dome: 'none' },
+        { t: 'palm', x: 2, y: 2, z: 1 },
+        { t: 'bush', x: 1, y: 1, z: 0 },
+        { t: 'flag', x: -1, z: 1, y: 4 }
+      ]
+    },
+
+    // ============ Level 2: crank elevator ============
+    {
+      name: 'Level 2 · Rise & Fall',
+      hint: 'Step onto the platform and click its crank — it will carry you upward.',
+      theme: 1, water: true,
+      cells: [
+        { x: 0, y: 1, z: 0, start: true },
+        { x: 1, y: 1, z: 0 },
+        { x: 2, y: 1, z: 0, elevator: 'e1' },
+        { x: 2, y: 3, z: 1 },
+        { x: 1, y: 3, z: 1 },
+        { x: 0, y: 3, z: 1, goal: true }
+      ],
+      links: [],
+      elevators: [{ id: 'e1', cells: [[2, 0]], low: 1, high: 3, start: 'low', crank: true }],
+      crows: [],
+      decor: [
+        { t: 'tower', x: 3, z: 1, h: 5, dome: 'round' },
+        { t: 'tower', x: -1, z: 1, h: 3, dome: 'spire' },
+        { t: 'tower', x: 1, z: -1, h: 2, dome: 'none' },
+        { t: 'palm', x: 2, y: 3, z: 1 },
+        { t: 'bush', x: 1, y: 1, z: 0 },
+        { t: 'waterfall', x: 2, y: 3, z: 1, side: '+z' },
+        { t: 'flag', x: 3, z: 1, y: 5 }
+      ]
+    },
+
+    // ============ Level 3: crow folk + rotation ============
+    {
+      name: 'Level 3 · Crowshade',
+      hint: 'Crow folk block the way. Wait for them to wander off — their turning point is your chance.',
+      theme: 2, water: true,
+      cells: [
+        { x: 0, y: 1, z: 0, start: true },
+        { x: 1, y: 1, z: 0 },
+        { x: 2, y: 1, z: 0 },
+        { x: 2, y: 1, z: 1 },
+        { x: 2, y: 1, z: 2 },
+        { x: 2, y: 1, z: 3 },
+        { x: 2, y: 1, z: 4 },
+        { x: 2, y: 1, z: 5 },
+        { x: 2, y: 2, z: 6 },
+        { x: 4, y: 3, z: 5 },
+        { x: 4, y: 3, z: 4, goal: true }
+      ],
+      links: [{ a: [2, 2, 6], b: [4, 3, 5], rot: 270 }],
+      elevators: [],
+      crows: [{ path: [[2, 1, 2], [2, 1, 3], [2, 1, 4]], step: 0.75 }],
+      decor: [
+        { t: 'tower', x: 4, z: 2, h: 5, dome: 'round' },
+        { t: 'tower', x: 0, z: 2, h: 3, dome: 'spire' },
+        { t: 'tower', x: 3, z: 6, h: 4, dome: 'none' },
+        { t: 'arch', x: 2, y: 1, z: 1, span: 'z' },
+        { t: 'palm', x: 2, y: 1, z: 5 },
+        { t: 'bush', x: 0, y: 1, z: 0 },
+        { t: 'waterfall', x: 2, y: 2, z: 6, side: '+x' },
+        { t: 'flag', x: 4, z: 2, y: 5 }
+      ]
+    },
+
+    // ============ Level 4: Penrose stairs + button elevator ============
+    {
+      name: 'Level 4 · Penrose Gallery',
+      hint: 'The Penrose stairs spiral skyward, end gazing at beginning yet never meeting. Press the button to raise the platform, then rotate at the summit to find the exit.',
+      theme: 3, water: true,
+      cells: [
+        { x: 0, y: 1, z: 0, start: true },
+        { x: 1, y: 1, z: 0 },
+        { x: 1, y: 1, z: 1, button: 'e1' },
+        { x: 2, y: 0, z: 1, elevator: 'e1' },
+        // Penrose spiral: four flights; the end hangs directly above the start (column (3,1))
+        { x: 3, y: 2, z: 1 },
+        { x: 4, y: 3, z: 1 },
+        { x: 5, y: 4, z: 1 },
+        { x: 5, y: 5, z: 2 },
+        { x: 5, y: 6, z: 3 },
+        { x: 4, y: 7, z: 3 },
+        { x: 3, y: 8, z: 3 },
+        { x: 3, y: 9, z: 2 },
+        { x: 3, y: 10, z: 1 },
+        { x: 2, y: 10, z: 1 },
+        { x: 1, y: 10, z: 1 },
+        { x: -1, y: 9, z: 0, goal: true }
+      ],
+      links: [{ a: [1, 10, 1], b: [-1, 9, 0], rot: 0 }], // equivalent to rot 180 after the view transform
+      elevators: [{ id: 'e1', cells: [[2, 1]], low: 0, high: 2, start: 'low', button: [1, 1, 1] }],
+      crows: [{ path: [[5, 5, 2], [5, 6, 3], [4, 7, 3], [3, 8, 3], [3, 9, 2], [3, 10, 1]], step: 0.8 }],
+      decor: [
+        { t: 'tower', x: 6, z: 4, h: 8, dome: 'spire' },
+        { t: 'tower', x: 2, z: 4, h: 5, dome: 'round' },
+        { t: 'tower', x: -1, z: 2, h: 4, dome: 'none' },
+        { t: 'arch', x: 3, y: 2, z: 1, span: 'x' },
+        { t: 'palm', x: 1, y: 10, z: 1 },
+        { t: 'bush', x: 0, y: 1, z: 0 },
+        { t: 'waterfall', x: 5, y: 6, z: 3, side: '+x' },
+        { t: 'flag', x: 6, z: 4, y: 8 }
+      ]
+    },
+
+    // ============ Level 5: the summit (all mechanics) ============
+    {
+      name: 'Level 5 · The Summit',
+      hint: 'Everything combined: cranks, buttons, rotation and timing. Reach the summit.',
+      theme: 4, water: true,
+      cells: [
+        { x: 0, y: 1, z: 0, start: true },
+        { x: 1, y: 1, z: 0 },
+        { x: 2, y: 1, z: 0 },
+        { x: 2, y: 1, z: 1 },
+        { x: 1, y: 1, z: 1 },
+        { x: 3, y: 1, z: 1, elevator: 'e1' },
+        { x: 3, y: 3, z: 2 },
+        { x: 3, y: 3, z: 3 },
+        // mini Penrose spiral
+        { x: 4, y: 4, z: 3 },
+        { x: 5, y: 5, z: 3 },
+        { x: 5, y: 6, z: 4 },
+        { x: 5, y: 7, z: 5 },
+        { x: 4, y: 8, z: 7, button: 'e2' },
+        { x: 3, y: 6, z: 7, elevator: 'e2' },
+        { x: 3, y: 8, z: 8 },
+        { x: 2, y: 8, z: 8 },
+        { x: 1, y: 8, z: 8 },
+        { x: 1, y: 9, z: 6 },
+        { x: 2, y: 9, z: 6, goal: true }
+      ],
+      links: [
+        { a: [5, 7, 5], b: [4, 8, 7], rot: 90 },
+        { a: [1, 8, 8], b: [2, 9, 6], rot: 270 }
+      ],
+      elevators: [
+        { id: 'e1', cells: [[3, 1]], low: 1, high: 3, start: 'low', crank: true },
+        { id: 'e2', cells: [[3, 7]], low: 6, high: 8, start: 'low', button: [4, 8, 7] }
+      ],
+      crows: [
+        { path: [[1, 1, 0], [2, 1, 0], [2, 1, 1]], step: 0.7 },
+        { path: [[3, 8, 8], [2, 8, 8], [1, 8, 8]], step: 0.65 }
+      ],
+      decor: [
+        { t: 'tower', x: 4, z: 5, h: 9, dome: 'spire' },
+        { t: 'tower', x: 6, z: 3, h: 5, dome: 'round' },
+        { t: 'tower', x: 0, z: 3, h: 4, dome: 'round' },
+        { t: 'tower', x: 4, z: 9, h: 6, dome: 'none' },
+        { t: 'arch', x: 3, y: 3, z: 2, span: 'z' },
+        { t: 'palm', x: 1, y: 9, z: 6 },
+        { t: 'palm', x: 3, y: 3, z: 3 },
+        { t: 'bush', x: 0, y: 1, z: 0 },
+        { t: 'waterfall', x: 5, y: 7, z: 5, side: '+x' },
+        { t: 'waterfall', x: 3, y: 8, z: 8, side: '-z' },
+        { t: 'flag', x: 4, z: 5, y: 9 }
+      ]
+    }
+  ];
+
+  // View fix: rotate every level 180° around Y so the start sits in front of the
+  // camera and tall structures stay behind it. A true 180° rotation (not a mirror)
+  // keeps the illusion-link alignment math valid, shifted by +180°.
+  LEVELS.forEach(function (lv) {
+    var neg = function (p) { return [-p[0], p[1], -p[2]]; };
+    lv.cells.forEach(function (c) { c.x = -c.x; c.z = -c.z; });
+    (lv.links || []).forEach(function (lk) {
+      lk.a = neg(lk.a); lk.b = neg(lk.b);
+      lk.rot = (lk.rot + 180) % 360; // view direction (1,1,1) becomes (-1,1,-1) under the 180° turn
+    });
+    (lv.elevators || []).forEach(function (e) {
+      e.cells = e.cells.map(function (p) { return [-p[0], -p[1]]; });
+      if (e.button) e.button = neg(e.button);
+    });
+    (lv.crows || []).forEach(function (cw) { cw.path = cw.path.map(neg); });
+    (lv.decor || []).forEach(function (d) {
+      if (d.x !== undefined) d.x = -d.x;
+      if (d.z !== undefined) d.z = -d.z;
+      if (d.side) d.side = ({ '+x': '-x', '-x': '+x', '+z': '-z', '-z': '+z' })[d.side];
+    });
+  });
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = LEVELS;
+  root.LEVELS = LEVELS;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+  <script>
+/* inlined from game.js */
+// Valley Maze — game engine (Three.js r160)
+(function () {
+'use strict';
+if (!window.THREE) {
+  var le = document.getElementById('loaderr');
+  if (le) le.style.display = 'flex';
+  return;
+}
+var LEVELS = window.LEVELS || [];
+
+/* ================= Themes ================= */
+var THEMES = [
+  { top: 0xFFF6EC, left: 0xF6CDBE, right: 0xFBE3D6, skyA: '#BFE9E5', skyB: '#F7D9C4', water: 0xA6DAD3, accent: 0xF2A2A0 }, // peach
+  { top: 0xEDF7F2, left: 0xA9DCCB, right: 0xD2ECE2, skyA: '#C7ECE3', skyB: '#E9F5EC', water: 0x8FCEC4, accent: 0x5FB8A5 }, // teal
+  { top: 0xF2EDFB, left: 0xC9BEE6, right: 0xE0D7F4, skyA: '#CFC4EC', skyB: '#F3E4EE', water: 0xB3A6DC, accent: 0x9B8AD6 }, // dusk lavender
+  { top: 0xFDF3EA, left: 0xAFDCC6, right: 0xF6CDC4, skyA: '#C5E8DC', skyB: '#FBE3D6', water: 0x93D0C4, accent: 0xF28C7E }, // mint coral
+  { top: 0xFFF4E2, left: 0xF3C8A6, right: 0xFADFC6, skyA: '#F6D3B8', skyB: '#CDE7E2', water: 0x8CC6D2, accent: 0xEFA15F }  // sunset gold
+];
+
+/* ================= Utils ================= */
+function C(hex) { return new THREE.Color(hex); }
+function shade(hex, f) { return C(hex).multiplyScalar(f); }
+function easeInOut(k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+
+/* ================= tween ================= */
+var tweens = [];
+function addTween(dur, onUpdate, onComplete, ease) {
+  tweens.push({ t: 0, dur: dur, onUpdate: onUpdate, onComplete: onComplete, ease: ease || easeInOut });
+}
+function delay(dur, cb) { addTween(dur, function () {}, cb, function (k) { return k; }); }
+function updateTweens(dt) {
+  for (var i = tweens.length - 1; i >= 0; i--) {
+    var tw = tweens[i];
+    tw.t += dt;
+    var k = Math.min(1, tw.t / tw.dur);
+    tw.onUpdate(tw.ease(k), k);
+    if (k >= 1) { tweens.splice(i, 1); if (tw.onComplete) tw.onComplete(); }
+  }
+}
+
+/* ================= Audio ================= */
+var Sfx = (function () {
+  var ctx = null, enabled = true;
+  function ensure() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+  }
+  function tone(freq, dur, type, gain, when, slideTo) {
+    if (!enabled || !ctx) return;
+    var t = ctx.currentTime + (when || 0);
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain || 0.1, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+  return {
+    ensure: ensure,
+    toggle: function () { enabled = !enabled; return enabled; },
+    isOn: function () { return enabled; },
+    step: function () { tone(600 + Math.random() * 90, 0.07, 'triangle', 0.045); },
+    rotate: function () { tone(300, 0.5, 'sine', 0.08, 0, 190); tone(450, 0.5, 'sine', 0.035, 0, 280); },
+    press: function () { tone(190, 0.09, 'square', 0.05); },
+    crank: function () { [0, 0.09, 0.18].forEach(function (w) { tone(520, 0.05, 'square', 0.045, w); }); },
+    blocked: function () { tone(130, 0.16, 'sine', 0.07); },
+    chime: function () { tone(880, 0.3, 'sine', 0.045); tone(1320, 0.35, 'sine', 0.028, 0.08); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.55, 'triangle', 0.08, i * 0.14); }); }
+  };
+})();
+
+/* ================= three.js setup ================= */
+var app = document.getElementById('app');
+var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.domElement.style.touchAction = 'none';
+app.appendChild(renderer.domElement);
+
+var scene = new THREE.Scene();
+var camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+var camDir = new THREE.Vector3(1, 1, 1).normalize();
+var camTarget = new THREE.Vector3(0, 2, 0);
+
+var hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1.15);
+scene.add(hemi);
+var keyLight = new THREE.DirectionalLight(0xfff2e0, 1.9);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+var sc = keyLight.shadow.camera;
+sc.near = 1; sc.far = 80; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18;
+keyLight.shadow.bias = -0.0004;
+keyLight.shadow.normalBias = 0.02;
+keyLight.shadow.radius = 3;
+scene.add(keyLight);
+scene.add(keyLight.target);
+var fillLight = new THREE.DirectionalLight(0xdfeaff, 0.5);
+scene.add(fillLight);
+
+var pivot = new THREE.Group();
+scene.add(pivot);
+
+var raycaster = new THREE.Raycaster();
+
+/* ================= State ================= */
+var curTheme = THEMES[0];
+var mats = {};
+var world = null, stairsGroup = null, waterGroup = null;
+var cells = [];
+var colMap = {};
+var links = [];
+var elevators = {};
+var crows = [];
+var cranks = [];
+var animators = [];
+var particles = [];
+var startCell = null, goalCell = null;
+var bounds = { minX: 0, maxX: 0, minZ: 0, maxZ: 0, maxY: 1 };
+var state = { levelIndex: 0, rot: 0, locked: false };
+var player = { group: null, inner: null, cell: null, path: null, stepping: false, waiting: false };
+
+var particleGeo = new THREE.OctahedronGeometry(0.05, 0);
+var particleMats = [
+  new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  new THREE.MeshBasicMaterial({ color: 0xF2A2A0 }),
+  new THREE.MeshBasicMaterial({ color: 0xF6D78B })
+];
+
+/* ================= Materials ================= */
+function buildThemeMats(theme) {
+  mats = {};
+  mats.faces = [
+    new THREE.MeshStandardMaterial({ color: theme.right, roughness: 0.95 }),        // +x
+    new THREE.MeshStandardMaterial({ color: shade(theme.right, 0.68), roughness: 0.95 }), // -x
+    new THREE.MeshStandardMaterial({ color: theme.top, roughness: 0.9 }),           // +y
+    new THREE.MeshStandardMaterial({ color: shade(theme.top, 0.45), roughness: 1 }),// -y
+    new THREE.MeshStandardMaterial({ color: shade(theme.left, 0.85), roughness: 0.95 }), // +z
+    new THREE.MeshStandardMaterial({ color: shade(theme.left, 0.60), roughness: 0.95 })  // -z
+  ];
+  mats.elevFaces = [
+    new THREE.MeshStandardMaterial({ color: shade(theme.right, 0.9), roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: shade(theme.right, 0.62), roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: theme.top, roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({ color: shade(theme.top, 0.45), roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: shade(theme.left, 0.78), roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: shade(theme.left, 0.55), roughness: 0.9 })
+  ];
+  mats.towerFaces = [
+    new THREE.MeshStandardMaterial({ color: shade(theme.right, 0.92), roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ color: shade(theme.right, 0.64), roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ color: shade(theme.top, 0.97), roughness: 0.9 }),
+    new THREE.MeshStandardMaterial({ color: shade(theme.top, 0.45), roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: shade(theme.left, 0.80), roughness: 0.95 }),
+    new THREE.MeshStandardMaterial({ color: shade(theme.left, 0.56), roughness: 0.95 })
+  ];
+  mats.slab = new THREE.MeshStandardMaterial({ color: theme.top, roughness: 0.85, emissive: 0x000000 });
+  mats.stair = new THREE.MeshStandardMaterial({ color: shade(theme.top, 0.97), roughness: 0.9 });
+  mats.window = new THREE.MeshStandardMaterial({ color: 0x6E5A66, roughness: 1 });
+  mats.accent = new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.8 });
+  mats.gold = new THREE.MeshStandardMaterial({ color: 0xF6D78B, roughness: 0.6, emissive: 0x3a2a08 });
+  mats.button = new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.7, emissive: shade(theme.accent, 0.18) });
+  mats.portal = new THREE.MeshStandardMaterial({ color: 0x4A3A52, roughness: 1, emissive: 0x2a1f30 });
+  mats.archStone = new THREE.MeshStandardMaterial({ color: shade(theme.top, 0.98), roughness: 0.9 });
+  mats.pick = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  mats.wood = new THREE.MeshStandardMaterial({ color: 0xB78B5E, roughness: 0.9 });
+}
+
+function disposeGroup(g) {
+  g.traverse(function (o) {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      var arr = Array.isArray(o.material) ? o.material : [o.material];
+      arr.forEach(function (m) { if (m.map) m.map.dispose(); m.dispose(); });
+    }
+  });
+}
+function disposeMats() {
+  Object.keys(mats).forEach(function (k) {
+    var m = mats[k];
+    var arr = Array.isArray(m) ? m : [m];
+    arr.forEach(function (mm) { if (mm && mm.dispose) mm.dispose(); });
+  });
+}
+
+/* ================= Cell construction ================= */
+function cellCenter(cell) { return new THREE.Vector3(cell.x, cell.curY, cell.z); }
+function findCell(x, y, z) {
+  var arr = colMap[x + ',' + z] || [];
+  for (var i = 0; i < arr.length; i++) if (Math.abs(arr[i].curY - y) < 0.01) return arr[i];
+  return null;
+}
+function faceBlocked(cell, dx, dz) {
+  var arr = colMap[(cell.x + dx) + ',' + (cell.z + dz)] || [];
+  for (var i = 0; i < arr.length; i++) {
+    var n = arr[i];
+    if (n.baseY < cell.curY - 0.2 && n.curY > cell.baseY + 0.2) return true;
+  }
+  return false;
+}
+
+function addWindows(g, cell) {
+  var span = cell.curY - 0.10 - cell.baseY;
+  if (span < 1.6) return;
+  var n = Math.min(3, Math.floor(span / 1.5));
+  for (var i = 0; i < n; i++) {
+    var wy = cell.baseY + span * ((i + 1) / (n + 1)) - 0.05;
+    if (!faceBlocked(cell, 1, 0)) {
+      var w1 = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.32), mats.window);
+      w1.position.set(0.491, wy, 0);
+      w1.rotation.y = Math.PI / 2;
+      g.add(w1);
+    }
+    if (!faceBlocked(cell, 0, 1)) {
+      var w2 = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.32), mats.window);
+      w2.position.set(0, wy, 0.491);
+      g.add(w2);
+    }
+  }
+}
+
+function buildGoalArch(cell) {
+  var g = new THREE.Group();
+  g.rotation.y = Math.atan2(cell.x, cell.z);
+  var p1 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.66, 0.13), mats.archStone);
+  p1.position.set(-0.30, 0.33, 0); p1.castShadow = true;
+  var p2 = p1.clone(); p2.position.x = 0.30;
+  var tor = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.07, 8, 18, Math.PI), mats.archStone);
+  tor.position.set(0, 0.66, 0); tor.castShadow = true;
+  var portal = new THREE.Mesh(new THREE.PlaneGeometry(0.47, 0.62), mats.portal);
+  portal.position.set(0, 0.34, 0.001);
+  g.add(p1, p2, tor, portal);
+  var light = new THREE.PointLight(0xffd9a0, 3.2, 4, 2);
+  light.position.set(0, 0.5, 0.15);
+  g.add(light);
+  cell.goalLight = light;
+  // orbiting sparkles
+  var sparks = [];
+  for (var i = 0; i < 5; i++) {
+    var s = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0),
+      new THREE.MeshBasicMaterial({ color: 0xfff2d0, transparent: true, opacity: 0.9 }));
+    g.add(s);
+    sparks.push(s);
+  }
+  var gg = g;
+  animators.push(function (dt, t) {
+    for (var i = 0; i < sparks.length; i++) {
+      var a = t * 1.4 + i * 1.2566;
+      sparks[i].position.set(Math.cos(a) * 0.42, 0.42 + Math.sin(t * 2 + i) * 0.16, Math.sin(a) * 0.42);
+      sparks[i].material.opacity = 0.55 + 0.4 * Math.sin(t * 3 + i * 2);
+    }
+    gg.rotation.y += dt * 0.25;
+  });
+  return g;
+}
+
+function buildCrank() {
+  var g = new THREE.Group();
+  var axle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 8), mats.wood);
+  axle.position.y = 0.11; axle.castShadow = true;
+  var wheel = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.028, 8, 16), mats.accent);
+  wheel.rotation.x = Math.PI / 2;
+  wheel.position.y = 0.24; wheel.castShadow = true;
+  var handle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.12, 0.05), mats.wood);
+  handle.position.set(0.13, 0.3, 0);
+  g.add(axle, wheel, handle);
+  g.userData.wheel = wheel;
+  return g;
+}
+
+function buildCellMeshes(cell) {
+  var g = new THREE.Group();
+  g.position.set(cell.x, 0, cell.z);
+
+  var colTop = cell.curY - 0.10;
+  var hc = Math.max(0.14, colTop - cell.baseY);
+  var col = new THREE.Mesh(new THREE.BoxGeometry(0.98, hc, 0.98), cell.elevatorId ? mats.elevFaces : mats.faces);
+  col.position.y = colTop - hc / 2;
+  col.castShadow = true; col.receiveShadow = true;
+  g.add(col);
+
+  var slabMat = mats.slab.clone();
+  var slab = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.10, 1.06), slabMat);
+  slab.position.y = cell.curY - 0.05;
+  slab.castShadow = true; slab.receiveShadow = true;
+  g.add(slab);
+  cell.slabMat = slabMat;
+
+  addWindows(g, cell);
+
+  var pick = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.0), mats.pick);
+  pick.rotation.x = -Math.PI / 2;
+  pick.position.y = cell.curY + 0.012;
+  pick.userData = { kind: 'cell', cell: cell };
+  g.add(pick);
+  cell.pick = pick;
+
+  if (cell.goal) {
+    var arch = buildGoalArch(cell);
+    arch.position.y = cell.curY;
+    g.add(arch);
+  }
+  if (cell.buttonId) {
+    var pad = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.10, 16), mats.button);
+    pad.position.y = cell.curY + 0.05;
+    pad.castShadow = true;
+    g.add(pad);
+    cell.pad = pad;
+  }
+  if (cell.elevatorId && elevators[cell.elevatorId].def.crank) {
+    var crank = buildCrank();
+    crank.position.y = cell.curY;
+    g.add(crank);
+    cell.crank = crank;
+    var cp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 6, 4), mats.pick);
+    cp.position.y = cell.curY + 0.3;
+    cp.userData = { kind: 'crank', elevId: cell.elevatorId, cell: cell };
+    g.add(cp);
+    cranks.push(cp);
+  }
+
+  cell.meshGroup = g;
+  world.add(g);
+}
+
+function rebuildCell(cell) {
+  if (cell.meshGroup) {
+    cranks = cranks.filter(function (m) { return m.userData.cell !== cell; });
+    world.remove(cell.meshGroup);
+    disposeGroup(cell.meshGroup);
+  }
+  buildCellMeshes(cell);
+}
+
+/* ================= Stairs ================= */
+function rebuildStairs() {
+  if (stairsGroup) { world.remove(stairsGroup); disposeGroup(stairsGroup); }
+  stairsGroup = new THREE.Group();
+  world.add(stairsGroup);
+  var dirs = [[1, 0], [0, 1]];
+  cells.forEach(function (c) {
+    dirs.forEach(function (d) {
+      var arr = colMap[(c.x + d[0]) + ',' + (c.z + d[1])] || [];
+      arr.forEach(function (n) {
+        if (Math.abs(Math.abs(n.curY - c.curY) - 1) > 0.01) return;
+        if (c.elevatorId || n.elevatorId) return;
+        var H = n.curY > c.curY ? n : c;
+        var L = n.curY > c.curY ? c : n;
+        var dx = L.x - H.x, dz = L.z - H.z;
+        for (var i = 0; i < 3; i++) {
+          var along = 1 / 3 * 1.05;
+          var sx = dx !== 0 ? along : 0.94;
+          var sz = dz !== 0 ? along : 0.94;
+          var step = new THREE.Mesh(new THREE.BoxGeometry(sx, (i + 1) / 3, sz), mats.stair);
+          step.position.set(
+            H.x + dx * (-0.5 + (i + 0.5) / 3),
+            L.curY + (i + 1) / 6,
+            H.z + dz * (-0.5 + (i + 0.5) / 3)
+          );
+          step.castShadow = true; step.receiveShadow = true;
+          stairsGroup.add(step);
+        }
+      });
+    });
+  });
+}
+
+/* ================= Decorations ================= */
+function buildTower(d) {
+  var g = new THREE.Group();
+  g.position.set(d.x, 0, d.z);
+  var h = d.h;
+  var body = new THREE.Mesh(new THREE.BoxGeometry(0.82, h, 0.82), mats.towerFaces);
+  body.position.y = h / 2;
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  // windows
+  var wn = Math.min(4, Math.floor(h / 1.5));
+  for (var i = 0; i < wn; i++) {
+    var wy = h * ((i + 1) / (wn + 1));
+    var w1 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.30), mats.window);
+    w1.position.set(0.411, wy, 0); w1.rotation.y = Math.PI / 2; g.add(w1);
+    var w2 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.30), mats.window);
+    w2.position.set(0, wy, 0.411); g.add(w2);
+  }
+  if (d.dome === 'round') {
+    var ring = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.10, 14), mats.archStone);
+    ring.position.y = h + 0.05; ring.castShadow = true;
+    var dome = new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), mats.accent);
+    dome.position.y = h + 0.1; dome.castShadow = true;
+    var tip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mats.gold);
+    tip.position.y = h + 0.62;
+    g.add(ring, dome, tip);
+  } else if (d.dome === 'spire') {
+    var base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.45, 10), mats.archStone);
+    base.position.y = h + 0.22; base.castShadow = true;
+    var cone = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.05, 10), mats.accent);
+    cone.position.y = h + 0.95; cone.castShadow = true;
+    var ball = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), mats.gold);
+    ball.position.y = h + 1.52;
+    g.add(base, cone, ball);
+  } else {
+    var slab = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.12, 0.94), mats.archStone);
+    slab.position.y = h + 0.06; slab.castShadow = true;
+    g.add(slab);
+    [[-0.34, -0.34], [0.34, -0.34], [-0.34, 0.34], [0.34, 0.34]].forEach(function (p) {
+      var b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.16), mats.towerFaces[0]);
+      b.position.set(p[0], h + 0.2, p[1]); b.castShadow = true;
+      g.add(b);
+    });
+  }
+  world.add(g);
+}
+
+function buildArchDecor(d) {
+  var g = new THREE.Group();
+  g.position.set(d.x, d.y, d.z);
+  if (d.span === 'x') g.rotation.y = Math.PI / 2;
+  var p1 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.84, 0.13), mats.archStone);
+  p1.position.set(-0.42, 0.42, 0); p1.castShadow = true;
+  var p2 = p1.clone(); p2.position.x = 0.42;
+  var tor = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.075, 8, 18, Math.PI), mats.archStone);
+  tor.position.set(0, 0.84, 0); tor.castShadow = true;
+  g.add(p1, p2, tor);
+  world.add(g);
+}
+
+function buildPalm(d) {
+  var g = new THREE.Group();
+  g.position.set(d.x + 0.3, d.y, d.z + 0.3);
+  var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 0.95, 6),
+    new THREE.MeshStandardMaterial({ color: 0xC9A07E, roughness: 0.95 }));
+  trunk.position.y = 0.47; trunk.castShadow = true;
+  g.add(trunk);
+  var fronds = new THREE.Group();
+  fronds.position.y = 0.95;
+  var leafMat = new THREE.MeshStandardMaterial({ color: 0x8FC99A, roughness: 0.9, side: THREE.DoubleSide });
+  for (var i = 0; i < 6; i++) {
+    var leaf = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.16), leafMat);
+    leaf.rotation.y = i * Math.PI / 3;
+    leaf.rotation.x = -0.55;
+    leaf.position.set(Math.sin(i * Math.PI / 3) * 0.24, 0, Math.cos(i * Math.PI / 3) * 0.24);
+    fronds.add(leaf);
+  }
+  g.add(fronds);
+  var ph = Math.random() * 6;
+  animators.push(function (dt, t) {
+    g.rotation.z = 0.10 + Math.sin(t * 1.1 + ph) * 0.035;
+    fronds.rotation.x = Math.sin(t * 1.6 + ph) * 0.05;
+  });
+  world.add(g);
+}
+
+function buildBush(d) {
+  var g = new THREE.Group();
+  g.position.set(d.x - 0.3, d.y, d.z + 0.3);
+  var pot = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.2, 8),
+    new THREE.MeshStandardMaterial({ color: 0xD99A7C, roughness: 0.95 }));
+  pot.position.y = 0.1; pot.castShadow = true;
+  var leafMat = new THREE.MeshStandardMaterial({ color: 0x7FBE8D, roughness: 0.9, flatShading: true });
+  var l1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.19, 0), leafMat);
+  l1.position.y = 0.32; l1.castShadow = true;
+  var l2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 0), leafMat);
+  l2.position.set(0.09, 0.45, 0.03); l2.castShadow = true;
+  g.add(pot, l1, l2);
+  world.add(g);
+}
+
+function buildFlag(d) {
+  var g = new THREE.Group();
+  g.position.set(d.x + 0.3, d.y, d.z + 0.3);
+  var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.8, 5),
+    new THREE.MeshStandardMaterial({ color: 0xB9AEB4, roughness: 0.8 }));
+  pole.position.y = 0.4; pole.castShadow = true;
+  var flag = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.22),
+    new THREE.MeshStandardMaterial({ color: curTheme.accent, roughness: 0.8, side: THREE.DoubleSide }));
+  flag.position.set(0.19, 0.68, 0);
+  g.add(pole, flag);
+  var ph = Math.random() * 6;
+  animators.push(function (dt, t) {
+    flag.rotation.y = Math.sin(t * 4 + ph) * 0.4;
+    flag.scale.x = 1 + Math.sin(t * 5 + ph) * 0.08;
+  });
+  world.add(g);
+}
+
+var waterfallTex = null;
+function getWaterfallTex() {
+  if (waterfallTex) return waterfallTex;
+  var cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 128;
+  var cx = cv.getContext('2d');
+  cx.clearRect(0, 0, 64, 128);
+  for (var i = 0; i < 7; i++) {
+    cx.strokeStyle = 'rgba(255,255,255,' + (0.25 + Math.random() * 0.35) + ')';
+    cx.lineWidth = 2 + Math.random() * 3;
+    cx.beginPath();
+    var x = 6 + i * 9;
+    cx.moveTo(x, 0);
+    for (var y = 0; y <= 128; y += 16) cx.lineTo(x + Math.sin(y * 0.15 + i) * 2.5, y);
+    cx.stroke();
+  }
+  waterfallTex = new THREE.CanvasTexture(cv);
+  waterfallTex.wrapS = waterfallTex.wrapT = THREE.RepeatWrapping;
+  return waterfallTex;
+}
+
+function buildWaterfall(d) {
+  var tex = getWaterfallTex();
+  var mat = new THREE.MeshBasicMaterial({
+    color: 0xD8F1F5, transparent: true, opacity: 0.72, side: THREE.DoubleSide,
+    map: tex, depthWrite: false
+  });
+  var h = d.y;
+  var plane = new THREE.Mesh(new THREE.PlaneGeometry(0.6, h), mat);
+  if (d.side === '+x') { plane.position.set(d.x + 0.505, h / 2, d.z); plane.rotation.y = Math.PI / 2; }
+  else if (d.side === '-x') { plane.position.set(d.x - 0.505, h / 2, d.z); plane.rotation.y = Math.PI / 2; }
+  else if (d.side === '+z') { plane.position.set(d.x, h / 2, d.z + 0.505); }
+  else { plane.position.set(d.x, h / 2, d.z - 0.505); }
+  world.add(plane);
+  var m = mat;
+  animators.push(function (dt) { m.map.offset.y -= dt * 0.6; });
+}
+
+function buildWater() {
+  waterGroup = new THREE.Group();
+  var cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  var cx = cv.getContext('2d');
+  cx.fillStyle = '#c8d6d6'; cx.fillRect(0, 0, 128, 128);
+  for (var i = 0; i < 40; i++) {
+    cx.fillStyle = 'rgba(255,255,255,' + (0.05 + Math.random() * 0.10) + ')';
+    cx.beginPath();
+    cx.arc(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 12, 0, Math.PI * 2);
+    cx.fill();
+  }
+  var tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(14, 14);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  var top = new THREE.Mesh(new THREE.PlaneGeometry(140, 140),
+    new THREE.MeshStandardMaterial({
+      color: curTheme.water, map: tex, transparent: true, opacity: 0.85,
+      roughness: 0.25, metalness: 0.15
+    }));
+  top.rotation.x = -Math.PI / 2;
+  top.position.y = 0.02;
+  top.receiveShadow = true;
+  var bot = new THREE.Mesh(new THREE.PlaneGeometry(140, 140),
+    new THREE.MeshStandardMaterial({ color: shade(curTheme.water, 0.75), transparent: true, opacity: 0.9 }));
+  bot.rotation.x = -Math.PI / 2;
+  bot.position.y = -0.18;
+  waterGroup.add(top, bot);
+  scene.add(waterGroup);
+  animators.push(function (dt) { tex.offset.x += dt * 0.006; tex.offset.y += dt * 0.004; });
+}
+
+function buildDust() {
+  var n = 46;
+  var pos = new Float32Array(n * 3);
+  for (var i = 0; i < n; i++) {
+    pos[i * 3] = bounds.minX - 1 + Math.random() * (bounds.maxX - bounds.minX + 2);
+    pos[i * 3 + 1] = 0.5 + Math.random() * (bounds.maxY + 1.5);
+    pos[i * 3 + 2] = bounds.minZ - 1 + Math.random() * (bounds.maxZ - bounds.minZ + 2);
+  }
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  var pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    color: 0xffffff, size: 0.055, transparent: true, opacity: 0.55, depthWrite: false
+  }));
+  world.add(pts);
+  animators.push(function (dt) {
+    var arr = geo.attributes.position.array;
+    for (var i = 0; i < n; i++) {
+      arr[i * 3 + 1] += dt * 0.12;
+      if (arr[i * 3 + 1] > bounds.maxY + 2) arr[i * 3 + 1] = 0.3;
+    }
+    geo.attributes.position.needsUpdate = true;
+  });
+}
+
+function buildDecor(d) {
+  if (d.t === 'tower') buildTower(d);
+  else if (d.t === 'arch') buildArchDecor(d);
+  else if (d.t === 'palm') buildPalm(d);
+  else if (d.t === 'bush') buildBush(d);
+  else if (d.t === 'flag') buildFlag(d);
+  else if (d.t === 'waterfall') buildWaterfall(d);
+}
+
+/* ================= Characters ================= */
+function buildPlayer() {
+  var g = new THREE.Group();
+  var inner = new THREE.Group();
+  g.add(inner);
+  var robe = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 0.40, 10),
+    new THREE.MeshStandardMaterial({ color: 0xFDF3E6, roughness: 0.9 }));
+  robe.position.y = 0.20; robe.castShadow = true;
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8),
+    new THREE.MeshStandardMaterial({ color: 0xF6D9B8, roughness: 0.9 }));
+  head.position.y = 0.47; head.castShadow = true;
+  var hood = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.30, 10),
+    new THREE.MeshStandardMaterial({ color: 0xE8503A, roughness: 0.85 }));
+  hood.position.y = 0.60; hood.castShadow = true;
+  inner.add(robe, head, hood);
+  world.add(g);
+  player.group = g;
+  player.inner = inner;
+}
+
+function buildCrowMesh() {
+  var g = new THREE.Group();
+  var bodyMat = new THREE.MeshStandardMaterial({ color: 0x33303A, roughness: 0.9 });
+  var body = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), bodyMat);
+  body.scale.set(1, 1.25, 0.85);
+  body.position.y = 0.24; body.castShadow = true;
+  var head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), bodyMat);
+  head.position.set(0, 0.46, 0.05); head.castShadow = true;
+  var beak = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 6),
+    new THREE.MeshStandardMaterial({ color: 0xE8A33D, roughness: 0.8 }));
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, 0.45, 0.18);
+  var eyeMat = new THREE.MeshStandardMaterial({ color: 0xF5D76E, emissive: 0x4a3a10 });
+  var e1 = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), eyeMat);
+  e1.position.set(0.055, 0.49, 0.13);
+  var e2 = e1.clone(); e2.position.x = -0.055;
+  var hat = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.14, 8), bodyMat);
+  hat.position.y = 0.60; hat.castShadow = true;
+  var brim = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.025, 8), bodyMat);
+  brim.position.y = 0.53;
+  var wingL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.24), bodyMat);
+  wingL.position.set(0.18, 0.26, 0);
+  var wingR = wingL.clone(); wingR.position.x = -0.18;
+  var legMat = new THREE.MeshStandardMaterial({ color: 0xE8A33D, roughness: 0.8 });
+  var leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.12, 5), legMat);
+  leg1.position.set(0.06, 0.06, 0);
+  var leg2 = leg1.clone(); leg2.position.x = -0.06;
+  g.add(body, head, beak, e1, e2, hat, brim, wingL, wingR, leg1, leg2);
+  g.userData.wings = [wingL, wingR];
+  return g;
+}
+
+function makeCrow(def) {
+  var pathCells = def.path.map(function (p) { return findCell(p[0], p[1], p[2]); });
+  var g = buildCrowMesh();
+  world.add(g);
+  var crow = { path: pathCells, g: g, seg: 0, dir: 1, t: 0, stepTime: def.step || 0.8 };
+  g.position.copy(cellCenter(pathCells[0]));
+  crows.push(crow);
+}
+
+function crowPosAt(c, ahead) {
+  var seg = c.seg, dir = c.dir, t = c.t + ahead / c.stepTime, guard = 0;
+  while (t >= 1 && guard++ < 8) {
+    t -= 1; seg += dir;
+    if (seg <= 0 || seg >= c.path.length - 1) dir = -dir;
+    seg = Math.max(0, Math.min(c.path.length - 1, seg));
+  }
+  var a = c.path[seg], b = c.path[seg + dir] || a;
+  return cellCenter(a).lerp(cellCenter(b), Math.min(Math.max(t, 0), 1));
+}
+
+function updateCrows(dt, t) {
+  crows.forEach(function (c) {
+    c.t += dt / c.stepTime;
+    if (c.t >= 1) {
+      c.t -= 1;
+      c.seg += c.dir;
+      if (c.seg <= 0 || c.seg >= c.path.length - 1) c.dir = -c.dir;
+      c.seg = Math.max(0, Math.min(c.path.length - 1, c.seg));
+    }
+    var a = c.path[c.seg], b = c.path[c.seg + c.dir] || a;
+    var p = cellCenter(a).lerp(cellCenter(b), c.t);
+    p.y += Math.sin(c.t * Math.PI) * 0.10;
+    c.g.position.copy(p);
+    c.g.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+    var wings = c.g.userData.wings;
+    wings[0].rotation.z = 0.35 + Math.sin(t * 16) * 0.5;
+    wings[1].rotation.z = -0.35 - Math.sin(t * 16) * 0.5;
+  });
+}
+
+function crowConflict(cell, horizon) {
+  var ctr = cellCenter(cell);
+  for (var i = 0; i < crows.length; i++) {
+    var c = crows[i];
+    for (var s = 0; s <= 2; s++) {
+      var p = crowPosAt(c, horizon * s / 2);
+      if (p.distanceTo(ctr) < 0.52) return true;
+    }
+  }
+  return false;
+}
+
+/* ================= Pathfinding ================= */
+function neighborsOf(cell) {
+  var out = [];
+  var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (var d = 0; d < 4; d++) {
+    var arr = colMap[(cell.x + dirs[d][0]) + ',' + (cell.z + dirs[d][1])] || [];
+    for (var i = 0; i < arr.length; i++) {
+      if (Math.abs(arr[i].curY - cell.curY) <= 1.01) out.push(arr[i]);
+    }
+  }
+  for (var j = 0; j < links.length; j++) {
+    var lk = links[j];
+    if (lk.rot !== state.rot) continue;
+    if (cell === lk.aCell) out.push(lk.bCell);
+    else if (cell === lk.bCell) out.push(lk.aCell);
+  }
+  return out;
+}
+
+function bfs(from, to) {
+  if (from === to) return [from];
+  var prev = new Map();
+  prev.set(from, null);
+  var q = [from];
+  while (q.length) {
+    var cur = q.shift();
+    var ns = neighborsOf(cur);
+    for (var i = 0; i < ns.length; i++) {
+      if (prev.has(ns[i])) continue;
+      prev.set(ns[i], cur);
+      if (ns[i] === to) {
+        var path = [to], p = cur;
+        while (p) { path.unshift(p); p = prev.get(p); }
+        return path;
+      }
+      q.push(ns[i]);
+    }
+  }
+  return null;
+}
+
+/* ================= Movement ================= */
+function tryNextStep() {
+  if (state.locked || player.stepping) return;
+  if (!player.path || !player.path.length) { player.waiting = false; return; }
+  var next = player.path[0];
+  if (crowConflict(next, 0.32)) { player.waiting = true; return; }
+  player.waiting = false;
+  player.stepping = true;
+  var a = cellCenter(player.cell), b = cellCenter(next);
+  var ang = Math.atan2(b.x - a.x, b.z - a.z);
+  var aRot = player.group.rotation.y;
+  var dRot = ((ang - aRot + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  Sfx.step();
+  addTween(0.3, function (k) {
+    var p = a.clone().lerp(b, k);
+    p.y += Math.sin(k * Math.PI) * 0.14;
+    player.group.position.copy(p);
+    player.group.rotation.y = aRot + dRot * k;
+  }, function () {
+    player.group.position.copy(b);
+    player.cell = next;
+    player.path.shift();
+    player.stepping = false;
+    onArrive(next);
+    if (player.path && player.path.length) tryNextStep();
+  }, function (k) { return k; });
+}
+
+function onArrive(cell) {
+  if (cell.goal) { winLevel(); return; }
+  if (cell.buttonId) pressButton(cell);
+  if (cell.elevatorId && elevators[cell.elevatorId].def.crank) {
+    showHint('Click the crank on the platform to raise or lower it', 4200);
+  }
+}
+
+function onCellClick(cell) {
+  if (state.locked || player.stepping) return;
+  if (cell === player.cell) return;
+  var path = bfs(player.cell, cell);
+  if (!path) {
+    Sfx.blocked();
+    var g = cell.meshGroup;
+    addTween(0.35, function (k) { g.position.x = cell.x + Math.sin(k * Math.PI * 6) * (1 - k) * 0.07; },
+      function () { g.position.x = cell.x; }, function (k) { return k; });
+    return;
+  }
+  player.path = path.slice(1);
+  tryNextStep();
+}
+
+/* ================= Elevators ================= */
+function pressButton(cell) {
+  var e = elevators[cell.buttonId];
+  if (!e || e.animating) return;
+  Sfx.press();
+  var pad = cell.pad;
+  if (pad) {
+    var y0 = cell.curY + 0.05;
+    addTween(0.3, function (k) { pad.position.y = y0 - Math.sin(k * Math.PI) * 0.07; });
+  }
+  showHint('Click — gears turn somewhere below', 2200);
+  toggleElevator(cell.buttonId);
+}
+
+function toggleElevator(id) {
+  var e = elevators[id];
+  if (!e || e.animating) return;
+  e.animating = true;
+  setLocked(true);
+  var toHigh = e.state !== 'high';
+  var delta = (e.def.high - e.def.low) * (toHigh ? 1 : -1);
+  var riding = player.cell && player.cell.elevatorId === id;
+  var startY = player.group.position.y;
+  addTween(0.7, function (k) {
+    var off = delta * k;
+    e.cells.forEach(function (c) { c.meshGroup.position.y = off; });
+    if (riding) player.group.position.y = startY + off;
+  }, function () {
+    e.cells.forEach(function (c) {
+      c.curY += delta;
+      rebuildCell(c);
+    });
+    rebuildStairs();
+    e.state = toHigh ? 'high' : 'low';
+    e.animating = false;
+    setLocked(false);
+    if (player.path && player.path.length) tryNextStep();
+  });
+}
+
+/* ================= Rotation ================= */
+function rotateWorld(dir) {
+  if (state.locked || player.stepping) return;
+  setLocked(true);
+  Sfx.rotate();
+  var from = pivot.rotation.y;
+  var to = from + dir * Math.PI / 2;
+  addTween(0.55, function (k) { pivot.rotation.y = from + (to - from) * k; }, function () {
+    pivot.rotation.y = to;
+    state.rot = (state.rot + (dir > 0 ? 90 : 270)) % 360;
+    pulseLinks();
+    setLocked(false);
+    if (player.path && player.path.length) tryNextStep();
+  });
+}
+
+function pulseLinks() {
+  var any = false;
+  links.forEach(function (lk) {
+    if (lk.rot !== state.rot) return;
+    any = true;
+    [lk.aCell, lk.bCell].forEach(function (c) {
+      if (!c || !c.slabMat) return;
+      var e0 = C(curTheme.accent).multiplyScalar(0.7);
+      addTween(1.3, function (k) {
+        c.slabMat.emissive.copy(e0).multiplyScalar(1 - k);
+      });
+    });
+  });
+  if (any) Sfx.chime();
+}
+
+/* ================= Victory ================= */
+function burstAt(cell) {
+  var center = new THREE.Vector3(cell.x, cell.curY + 0.6, cell.z);
+  for (var i = 0; i < 42; i++) {
+    var m = new THREE.Mesh(particleGeo, particleMats[i % 3]);
+    m.position.copy(center);
+    var v = new THREE.Vector3((Math.random() - 0.5) * 3.2, Math.random() * 3.2 + 1.2, (Math.random() - 0.5) * 3.2);
+    world.add(m);
+    particles.push({ mesh: m, v: v, life: 0, max: 1.3 + Math.random() * 0.5 });
+  }
+}
+
+function updateParticles(dt) {
+  for (var i = particles.length - 1; i >= 0; i--) {
+    var p = particles[i];
+    p.life += dt;
+    p.v.y -= 5 * dt;
+    p.mesh.position.addScaledVector(p.v, dt);
+    var s = Math.max(0, 1 - p.life / p.max);
+    p.mesh.scale.setScalar(s);
+    if (p.life >= p.max) {
+      world.remove(p.mesh);
+      particles.splice(i, 1);
+    }
+  }
+}
+
+function winLevel() {
+  setLocked(true);
+  player.path = null;
+  burstAt(goalCell);
+  Sfx.win();
+  if (goalCell.goalLight) {
+    addTween(1.0, function (k) { goalCell.goalLight.intensity = 3.2 + Math.sin(k * Math.PI) * 6; });
+  }
+  delay(1.1, function () {
+    markDone(state.levelIndex);
+    updateDots();
+    if (state.levelIndex === LEVELS.length - 1) {
+      showOverlay('finale');
+    } else {
+      document.getElementById('complete-title').textContent =
+        'Level ' + (state.levelIndex + 1) + ' · Complete';
+      document.getElementById('complete-sub').textContent =
+        LEVELS[state.levelIndex + 1].name + ' awaits';
+      showOverlay('complete');
+    }
+  });
+}
+
+/* ================= Camera ================= */
+function computeBounds() {
+  var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9, maxY = 0;
+  cells.forEach(function (c) {
+    minX = Math.min(minX, c.x - 0.5); maxX = Math.max(maxX, c.x + 0.5);
+    minZ = Math.min(minZ, c.z - 0.5); maxZ = Math.max(maxZ, c.z + 0.5);
+    maxY = Math.max(maxY, c.curY);
+  });
+  (LEVELS[state.levelIndex].decor || []).forEach(function (d) {
+    if (d.t === 'tower') {
+      minX = Math.min(minX, d.x - 0.6); maxX = Math.max(maxX, d.x + 0.6);
+      minZ = Math.min(minZ, d.z - 0.6); maxZ = Math.max(maxZ, d.z + 0.6);
+      maxY = Math.max(maxY, d.h + (d.dome === 'spire' ? 1.6 : 0.7));
+    } else if (d.t === 'flag') {
+      maxY = Math.max(maxY, d.y + 0.9);
+    }
+  });
+  bounds = { minX: minX, maxX: maxX, minZ: minZ, maxZ: maxZ, maxY: maxY };
+}
+
+function frameCamera() {
+  var cx = (bounds.minX + bounds.maxX) / 2;
+  var cz = (bounds.minZ + bounds.maxZ) / 2;
+  var right = new THREE.Vector3(-0.7071, 0, 0.7071);
+  var up = new THREE.Vector3(-0.4082, 0.8165, -0.4082);
+  var minSX = 1e9, maxSX = -1e9, minSY = 1e9, maxSY = -1e9;
+  for (var xi = 0; xi < 2; xi++) for (var yi = 0; yi < 2; yi++) for (var zi = 0; zi < 2; zi++) {
+    var p = new THREE.Vector3(
+      (xi ? bounds.maxX : bounds.minX) - cx,
+      yi ? bounds.maxY : 0,
+      (zi ? bounds.maxZ : bounds.minZ) - cz
+    );
+    var sx = p.dot(right), sy = p.dot(up);
+    minSX = Math.min(minSX, sx); maxSX = Math.max(maxSX, sx);
+    minSY = Math.min(minSY, sy); maxSY = Math.max(maxSY, sy);
+  }
+  var extX = maxSX - minSX, extY = maxSY - minSY;
+  var aspect = window.innerWidth / window.innerHeight;
+  var halfH = Math.max(extY / 2, extX / (2 * aspect)) * 1.08 + 0.25;
+  camera.top = halfH; camera.bottom = -halfH;
+  camera.left = -halfH * aspect; camera.right = halfH * aspect;
+  camTarget.set(0, bounds.maxY * 0.46, 0);
+  camera.position.copy(camTarget).add(camDir.clone().multiplyScalar(45));
+  camera.lookAt(camTarget);
+  camera.updateProjectionMatrix();
+}
+
+/* ================= Level loading ================= */
+function doLoad(i) {
+  state.levelIndex = i;
+  state.rot = 0;
+  setLocked(false);
+  pivot.rotation.y = 0;
+  tweens.length = 0;
+
+  if (world) { pivot.remove(world); disposeGroup(world); }
+  if (waterGroup) { scene.remove(waterGroup); disposeGroup(waterGroup); waterGroup = null; }
+  disposeMats();
+  cells = []; colMap = {}; links = []; elevators = {}; crows = []; cranks = [];
+  animators = []; particles = [];
+  startCell = goalCell = null;
+
+  var lv = LEVELS[i];
+  curTheme = THEMES[lv.theme];
+  document.body.style.background =
+    'linear-gradient(180deg,' + curTheme.skyA + ' 0%,' + curTheme.skyB + ' 100%)';
+  scene.fog = new THREE.Fog(C(curTheme.skyB), 62, 135);
+  hemi.color = C(curTheme.skyA);
+  hemi.groundColor = C(curTheme.left);
+  buildThemeMats(curTheme);
+
+  world = new THREE.Group();
+  pivot.add(world);
+
+  lv.cells.forEach(function (def, idx) {
+    var c = {
+      idx: idx, x: def.x, z: def.z, curY: def.y, baseY: 0,
+      start: !!def.start, goal: !!def.goal,
+      buttonId: def.button || null, elevatorId: def.elevator || null
+    };
+    cells.push(c);
+    var k = def.x + ',' + def.z;
+    (colMap[k] = colMap[k] || []).push(c);
+  });
+  cells.forEach(function (c) {
+    var arr = colMap[c.x + ',' + c.z], base = 0;
+    arr.forEach(function (o) { if (o.curY < c.curY && o.curY > base) base = o.curY; });
+    c.baseY = base;
+  });
+  (lv.elevators || []).forEach(function (def) {
+    elevators[def.id] = { def: def, state: def.start || 'low', cells: [], animating: false };
+  });
+  cells.forEach(function (c) { if (c.elevatorId) elevators[c.elevatorId].cells.push(c); });
+
+  cells.forEach(function (c) {
+    buildCellMeshes(c);
+    if (c.start) startCell = c;
+    if (c.goal) goalCell = c;
+  });
+  rebuildStairs();
+
+  (lv.links || []).forEach(function (lk) {
+    links.push({
+      rot: lk.rot,
+      aCell: findCell(lk.a[0], lk.a[1], lk.a[2]),
+      bCell: findCell(lk.b[0], lk.b[1], lk.b[2])
+    });
+  });
+
+  computeBounds();
+  (lv.decor || []).forEach(buildDecor);
+  if (lv.water) buildWater();
+  (lv.crows || []).forEach(makeCrow);
+  buildDust();
+
+  buildPlayer();
+  player.cell = startCell;
+  player.group.position.copy(cellCenter(startCell));
+  player.group.rotation.y = 0;
+  player.path = null; player.stepping = false; player.waiting = false;
+
+  var cx = (bounds.minX + bounds.maxX) / 2;
+  var cz = (bounds.minZ + bounds.maxZ) / 2;
+  world.position.set(-cx, 0, -cz);
+  frameCamera();
+
+  var midY = bounds.maxY * 0.45;
+  keyLight.target.position.set(0, midY, 0);
+  keyLight.position.set(12, 20, 10).add(new THREE.Vector3(0, midY, 0));
+  fillLight.position.set(-10, 8, -8);
+
+  updateHud(lv);
+  showHint(lv.hint, 9000);
+}
+
+function loadLevel(i, instant) {
+  if (instant) { doLoad(i); return; }
+  var fade = document.getElementById('fade');
+  fade.classList.add('show');
+  setTimeout(function () {
+    doLoad(i);
+    setTimeout(function () { fade.classList.remove('show'); }, 60);
+  }, 420);
+}
+
+/* ================= UI ================= */
+var hintTimer = null;
+function showHint(text, ms) {
+  var el = document.getElementById('hint');
+  el.textContent = text;
+  el.classList.remove('dim');
+  if (hintTimer) clearTimeout(hintTimer);
+  if (ms) hintTimer = setTimeout(function () { el.classList.add('dim'); }, ms);
+}
+
+function getDone() {
+  try { return JSON.parse(localStorage.getItem('mvj_done_v1')) || []; }
+  catch (e) { return []; }
+}
+function markDone(i) {
+  var d = getDone();
+  d[i] = true;
+  try { localStorage.setItem('mvj_done_v1', JSON.stringify(d)); } catch (e) {}
+}
+
+function updateDots() {
+  var done = getDone();
+  var dots = document.getElementById('dots');
+  dots.innerHTML = '';
+  LEVELS.forEach(function (lv, i) {
+    var d = document.createElement('div');
+    d.className = 'dot' + (done[i] ? ' done' : '') + (i === state.levelIndex ? ' current' : '');
+    d.title = lv.name;
+    d.addEventListener('click', function () { startGame(i); });
+    dots.appendChild(d);
+  });
+  var chips = document.getElementById('level-select');
+  chips.innerHTML = '';
+  LEVELS.forEach(function (lv, i) {
+    var b = document.createElement('button');
+    b.className = 'lv-chip' + (done[i] ? ' done' : '');
+    b.textContent = i + 1;
+    b.title = lv.name;
+    b.addEventListener('click', function () { startGame(i); });
+    chips.appendChild(b);
+  });
+}
+
+function updateHud(lv) {
+  document.getElementById('level-name').textContent = lv.name;
+  updateDots();
+}
+
+function overlayOpen() {
+  return ['title', 'complete', 'finale'].some(function (id) {
+    return document.getElementById(id).classList.contains('show');
+  });
+}
+function showOverlay(id) {
+  ['title', 'complete', 'finale'].forEach(function (x) {
+    document.getElementById(x).classList.toggle('show', x === id);
+  });
+  document.getElementById('hud').classList.toggle('show', id !== 'title');
+  document.getElementById('controls').classList.toggle('show', id !== 'title');
+}
+
+function startGame(i) {
+  Sfx.ensure();
+  showOverlay(null);
+  document.getElementById('hud').classList.add('show');
+  document.getElementById('controls').classList.add('show');
+  if (i !== state.levelIndex || !world) loadLevel(i, false);
+  else { updateDots(); }
+}
+
+function setLocked(v) {
+  state.locked = v;
+  var dis = v || player.stepping || overlayOpen();
+  var l = document.getElementById('btn-rotl'), r = document.getElementById('btn-rotr');
+  if (l.disabled !== dis) { l.disabled = dis; r.disabled = dis; }
+}
+
+function wireUI() {
+  document.getElementById('btn-start').addEventListener('click', function () { startGame(state.levelIndex); });
+  document.getElementById('btn-menu').addEventListener('click', function () { showOverlay('title'); });
+  document.getElementById('btn-restart').addEventListener('click', function () { loadLevel(state.levelIndex, false); });
+  document.getElementById('btn-next').addEventListener('click', function () {
+    var n = state.levelIndex + 1;
+    if (n < LEVELS.length) startGame(n);
+    else showOverlay('finale');
+  });
+  document.getElementById('btn-replay').addEventListener('click', function () { startGame(0); });
+  document.getElementById('btn-rotl').addEventListener('click', function () { Sfx.ensure(); rotateWorld(-1); });
+  document.getElementById('btn-rotr').addEventListener('click', function () { Sfx.ensure(); rotateWorld(1); });
+  var muteBtn = document.getElementById('btn-mute');
+  muteBtn.addEventListener('click', function () {
+    Sfx.ensure();
+    muteBtn.textContent = Sfx.toggle() ? '♪' : '✕';
+  });
+
+  window.addEventListener('keydown', function (ev) {
+    if (overlayOpen()) return;
+    var k = ev.key.toLowerCase();
+    if (k === 'q' || ev.key === 'ArrowLeft') rotateWorld(-1);
+    else if (k === 'e' || ev.key === 'ArrowRight') rotateWorld(1);
+    else if (k === 'r') loadLevel(state.levelIndex, false);
+    else if (k === 'escape' || k === 'm') showOverlay('title');
+  });
+
+  renderer.domElement.addEventListener('pointerdown', function (ev) {
+    if (overlayOpen()) return;
+    Sfx.ensure();
+    var rect = renderer.domElement.getBoundingClientRect();
+    var ndc = new THREE.Vector2(
+      ((ev.clientX - rect.left) / rect.width) * 2 - 1,
+      -((ev.clientY - rect.top) / rect.height) * 2 + 1
+    );
+    raycaster.setFromCamera(ndc, camera);
+    var hits = raycaster.intersectObjects(cranks, false);
+    if (hits.length) {
+      var ud = hits[0].object.userData;
+      if (player.cell !== ud.cell) {
+        showHint('Step onto the platform first, then turn the crank', 2400);
+        Sfx.blocked();
+      } else {
+        Sfx.crank();
+        toggleElevator(ud.elevId);
+      }
+      return;
+    }
+    var picks = cells.map(function (c) { return c.pick; });
+    hits = raycaster.intersectObjects(picks, false);
+    if (hits.length) onCellClick(hits[0].object.userData.cell);
+  });
+
+  window.addEventListener('resize', function () {
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (world) frameCamera();
+  });
+}
+
+/* ================= Main loop ================= */
+var lastFrame = performance.now();
+var elapsed = 0;
+function frame(now) {
+  var dt = Math.min(Math.max((now - lastFrame) / 1000, 0), 0.05);
+  lastFrame = now;
+  elapsed += dt;
+  var t = elapsed;
+  updateTweens(dt);
+  if (player.waiting && !player.stepping && !state.locked) tryNextStep();
+  if (player.inner && !player.stepping) player.inner.position.y = Math.sin(t * 2.2) * 0.025;
+  else if (player.inner) player.inner.position.y = 0;
+  updateCrows(dt, t);
+  for (var i = 0; i < animators.length; i++) animators[i](dt, t);
+  updateParticles(dt);
+  setLocked(state.locked);
+  renderer.render(scene, camera);
+}
+function animate(now) {
+  requestAnimationFrame(animate);
+  frame(now || performance.now());
+}
+
+/* ================= Boot ================= */
+wireUI();
+doLoad(0);
+animate();
+
+// Debug API (for automated testing)
+window.__mv = {
+  clickCell: function (x, y, z) { var c = findCell(x, y, z); if (c) { onCellClick(c); return true; } return false; },
+  rotate: rotateWorld,
+  crank: function () {
+    if (!player.cell || !player.cell.elevatorId) return false;
+    var e = elevators[player.cell.elevatorId];
+    if (!e.def.crank) return false;
+    Sfx.crank(); toggleElevator(player.cell.elevatorId); return true;
+  },
+  load: function (i) { doLoad(i); showOverlay(null); document.getElementById('hud').classList.add('show'); document.getElementById('controls').classList.add('show'); },
+  advance: function (ms) { var steps = Math.ceil(ms / 50); for (var i = 0; i < steps; i++) frame(lastFrame + 50); },
+  state: function () {
+    return {
+      rot: state.rot, locked: state.locked, stepping: player.stepping, waiting: player.waiting,
+      cell: player.cell ? [player.cell.x, player.cell.curY, player.cell.z] : null,
+      won: document.getElementById('complete').classList.contains('show') || document.getElementById('finale').classList.contains('show')
+    };
+  }
+};
+})();
+
+</script>
+</body>
+</html>
